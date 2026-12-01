@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import dayjs from "dayjs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
@@ -21,7 +22,7 @@ import {
   listMinutes,
   updateMinutes,
 } from "@/lib/api/minutes";
-import { listEmployees } from "@/lib/api/employees";
+import { listMeetings } from "@/lib/api/meetings";
 import { extractErrorMessage } from "@/lib/api/client";
 import { Minutes, MinutesInput, MinutesPoint } from "@/lib/types/minutes";
 
@@ -29,12 +30,6 @@ const textareaClass =
   "h-auto w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10";
 
 const emptyPoint: MinutesPoint = { titre: "", discussion: "", decision: "" };
-
-/** Même convention que la page Réunions, pour que les noms réconciliés ici (présents/absents,
- * simples chaînes stockées côté PV) correspondent à ceux affichés ailleurs. */
-function employeeFullName(employee: { lastName: string; firstName: string }): string {
-  return `${employee.lastName} ${employee.firstName}`;
-}
 
 export default function MinutesPage() {
   const queryClient = useQueryClient();
@@ -45,17 +40,12 @@ export default function MinutesPage() {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
-  const [numero, setNumero] = useState("");
-  const [date, setDate] = useState("");
-  const [debut, setDebut] = useState("");
+  const [meetingId, setMeetingId] = useState("");
   const [fin, setFin] = useState("");
-  const [objet, setObjet] = useState("");
-  const [lieu, setLieu] = useState("");
   const [president, setPresident] = useState("");
   const [secretaire, setSecretaire] = useState("");
-  /** Employés sélectionnés comme participants (présents ou absents) — tous présents par défaut à
-   * la sélection, {@link absentIds} ne contient que les exceptions marquées absentes. */
-  const [participantIds, setParticipantIds] = useState<number[]>([]);
+  /** Invités de la réunion sélectionnée présents à la séance — {@link absentIds} ne contient que
+   * les exceptions marquées absentes, tous les autres invités sont considérés présents. */
   const [absentIds, setAbsentIds] = useState<number[]>([]);
   const [points, setPoints] = useState<MinutesPoint[]>([{ ...emptyPoint }]);
   const [divers, setDivers] = useState("");
@@ -67,45 +57,29 @@ export default function MinutesPage() {
     queryFn: () => listMinutes(page, 20),
   });
 
-  const { data: employees } = useQuery({
-    queryKey: ["employees", "minutes"],
-    queryFn: () => listEmployees(0, 200),
+  const { data: meetings } = useQuery({
+    queryKey: ["meetings", "minutes"],
+    queryFn: () => listMeetings(0, 200),
   });
 
-  const employeeOptions = employees?.items ?? [];
-  const allParticipantsSelected =
-    employeeOptions.length > 0 && employeeOptions.every((e) => participantIds.includes(e.id));
+  const meetingOptions = useMemo(() => meetings?.items ?? [], [meetings]);
+  const selectedMeeting = useMemo(
+    () => meetingOptions.find((m) => String(m.id) === meetingId) ?? null,
+    [meetingOptions, meetingId],
+  );
+  const attendees = selectedMeeting?.attendees ?? [];
 
-  function toggleParticipant(employeeId: number, checked: boolean) {
-    setParticipantIds((current) => (checked ? [...current, employeeId] : current.filter((id) => id !== employeeId)));
-    if (!checked) {
-      setAbsentIds((current) => current.filter((id) => id !== employeeId));
-    }
-  }
-
-  function toggleAllParticipants(checked: boolean) {
-    setParticipantIds(checked ? employeeOptions.map((e) => e.id) : []);
-    if (!checked) {
-      setAbsentIds([]);
-    }
-  }
-
-  function setParticipantAbsent(employeeId: number, absent: boolean) {
+  function setAttendeeAbsent(employeeId: number, absent: boolean) {
     setAbsentIds((current) =>
       absent ? (current.includes(employeeId) ? current : [...current, employeeId]) : current.filter((id) => id !== employeeId),
     );
   }
 
   function resetForm() {
-    setNumero("");
-    setDate("");
-    setDebut("");
+    setMeetingId("");
     setFin("");
-    setObjet("");
-    setLieu("");
     setPresident("");
     setSecretaire("");
-    setParticipantIds([]);
     setAbsentIds([]);
     setPoints([{ ...emptyPoint }]);
     setDivers("");
@@ -121,18 +95,13 @@ export default function MinutesPage() {
 
   function openEdit(minutes: Minutes) {
     setEditing(minutes);
-    setNumero(minutes.numero);
-    setDate(minutes.date);
-    setDebut(minutes.debut.slice(0, 5));
+    setMeetingId(String(minutes.meetingId));
     setFin(minutes.fin ? minutes.fin.slice(0, 5) : "");
-    setObjet(minutes.objet);
-    setLieu(minutes.lieu ?? "");
     setPresident(minutes.president ?? "");
     setSecretaire(minutes.secretaire ?? "");
-    const idByName = new Map(employeeOptions.map((e) => [employeeFullName(e), e.id]));
-    const presentIds = minutes.presents.map((name) => idByName.get(name)).filter((id): id is number => id !== undefined);
+    const meeting = meetingOptions.find((m) => m.id === minutes.meetingId);
+    const idByName = new Map((meeting?.attendees ?? []).map((a) => [a.fullName, a.employeeId]));
     const absentIdsFromNames = minutes.absents.map((name) => idByName.get(name)).filter((id): id is number => id !== undefined);
-    setParticipantIds([...presentIds, ...absentIdsFromNames]);
     setAbsentIds(absentIdsFromNames);
     setPoints(minutes.points.length > 0 ? minutes.points : [{ ...emptyPoint }]);
     setDivers(minutes.divers ?? "");
@@ -191,21 +160,16 @@ export default function MinutesPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!numero.trim() || !date || !debut || !objet.trim()) {
-      toast.error("Numéro du PV, date, heure de début et objet sont requis");
+    if (!meetingId) {
+      toast.error("La réunion associée est requise");
       return;
     }
     const validPoints = points.filter((p) => p.titre.trim().length > 0);
-    const nameById = new Map(employeeOptions.map((e) => [e.id, employeeFullName(e)]));
-    const presents = participantIds.filter((id) => !absentIds.includes(id)).map((id) => nameById.get(id)!).filter(Boolean);
-    const absents = absentIds.map((id) => nameById.get(id)!).filter(Boolean);
+    const presents = attendees.filter((a) => !absentIds.includes(a.employeeId)).map((a) => a.fullName);
+    const absents = attendees.filter((a) => absentIds.includes(a.employeeId)).map((a) => a.fullName);
     saveMutation.mutate({
-      numero: numero.trim(),
-      date,
-      debut,
+      meetingId: Number(meetingId),
       fin: fin || undefined,
-      objet: objet.trim(),
-      lieu: lieu.trim() || undefined,
       president: president.trim() || undefined,
       secretaire: secretaire.trim() || undefined,
       presents,
@@ -233,7 +197,7 @@ export default function MinutesPage() {
     <div>
       <PageHeader
         title="Procès-verbaux de réunion"
-        description="PV avec ordre du jour, présents/absents et signatures — en-tête ministère/service repris automatiquement."
+        description="PV lié à une réunion programmée — numéro, objet, date et lieu sont repris automatiquement."
         actions={
           <Button
             onClick={() => {
@@ -256,33 +220,35 @@ export default function MinutesPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <Label htmlFor="pv-numero">N° du PV</Label>
-                  <Input id="pv-numero" value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Ex. 2026/012" />
-                </div>
-                <div>
-                  <Label htmlFor="pv-date">Date</Label>
-                  <Input id="pv-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-                </div>
-                <div>
-                  <Label htmlFor="pv-debut">Heure de début</Label>
-                  <Input id="pv-debut" type="time" value={debut} onChange={(e) => setDebut(e.target.value)} />
-                </div>
+              <div>
+                <Label htmlFor="pv-meeting">Réunion</Label>
+                <Select
+                  id="pv-meeting"
+                  value={meetingId}
+                  onChange={(e) => {
+                    setMeetingId(e.target.value);
+                    setAbsentIds([]);
+                  }}
+                  disabled={editing !== null}
+                >
+                  <option value="">Sélectionner une réunion…</option>
+                  {meetingOptions.map((meeting) => (
+                    <option key={meeting.id} value={meeting.id}>
+                      {meeting.title} — {dayjs(meeting.scheduledAt).format("DD/MM/YYYY HH:mm")}
+                    </option>
+                  ))}
+                </Select>
+                {selectedMeeting ? (
+                  <p className="mt-1 text-xs text-gray-400">
+                    Lieu : {selectedMeeting.location ?? "—"} — {selectedMeeting.attendees.length} invité(s)
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <Label htmlFor="pv-fin">Heure de fin</Label>
                   <Input id="pv-fin" type="time" value={fin} onChange={(e) => setFin(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="pv-objet">Objet de la réunion</Label>
-                  <Input id="pv-objet" value={objet} onChange={(e) => setObjet(e.target.value)} />
-                </div>
-                <div>
-                  <Label htmlFor="pv-lieu">Lieu</Label>
-                  <Input id="pv-lieu" value={lieu} onChange={(e) => setLieu(e.target.value)} />
                 </div>
                 <div>
                   <Label htmlFor="pv-president">Président de séance</Label>
@@ -295,55 +261,39 @@ export default function MinutesPage() {
               </div>
 
               <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <Label className="mb-0">Participants</Label>
-                  <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4"
-                      checked={allParticipantsSelected}
-                      onChange={(e) => toggleAllParticipants(e.target.checked)}
-                    />
-                    Tout sélectionner
-                  </label>
-                </div>
-                <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 dark:border-gray-800">
-                  {employeeOptions.map((employee) => {
-                    const checked = participantIds.includes(employee.id);
-                    const absent = absentIds.includes(employee.id);
-                    return (
-                      <div key={employee.id} className="flex items-center justify-between gap-2">
-                        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4"
-                            checked={checked}
-                            onChange={(e) => toggleParticipant(employee.id, e.target.checked)}
-                          />
-                          {employee.lastName} {employee.firstName}
-                        </label>
-                        {checked ? (
+                <Label className="mb-2">Participants — invités de la réunion sélectionnée</Label>
+                {attendees.length === 0 ? (
+                  <p className="rounded-lg border border-gray-200 p-3 text-sm text-gray-500 dark:border-gray-800">
+                    Choisissez une réunion pour afficher ses invités.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 dark:border-gray-800">
+                    {attendees.map((attendee) => {
+                      const absent = absentIds.includes(attendee.employeeId);
+                      return (
+                        <div key={attendee.employeeId} className="flex items-center justify-between gap-2">
+                          <span className="text-sm text-gray-700 dark:text-gray-300">{attendee.fullName}</span>
                           <div className="flex shrink-0 overflow-hidden rounded-md border border-gray-300 text-xs">
                             <button
                               type="button"
-                              onClick={() => setParticipantAbsent(employee.id, false)}
+                              onClick={() => setAttendeeAbsent(attendee.employeeId, false)}
                               className={`px-2 py-1 ${!absent ? "bg-brand-500 text-white" : "text-gray-600"}`}
                             >
                               Présent
                             </button>
                             <button
                               type="button"
-                              onClick={() => setParticipantAbsent(employee.id, true)}
+                              onClick={() => setAttendeeAbsent(attendee.employeeId, true)}
                               className={`px-2 py-1 ${absent ? "bg-error-500 text-white" : "text-gray-600"}`}
                             >
                               Absent
                             </button>
                           </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -420,7 +370,7 @@ export default function MinutesPage() {
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
-                {["N°", "Date", "Objet", "Lieu", ""].map((label) => (
+                {["N°", "Réunion", "Date", "Lieu", ""].map((label) => (
                   <TableCell
                     key={label}
                     isHeader
@@ -442,10 +392,10 @@ export default function MinutesPage() {
               {data?.items.map((minutes) => (
                 <TableRow key={minutes.id}>
                   <TableCell className="px-5 py-4 text-sm text-gray-800 dark:text-white/90">{minutes.numero}</TableCell>
+                  <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{minutes.meetingTitle}</TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
                     {dayjs(minutes.date).format("DD/MM/YYYY")}
                   </TableCell>
-                  <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{minutes.objet}</TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{minutes.lieu ?? "—"}</TableCell>
                   <TableCell className="px-5 py-4">
                     <div className="flex gap-2">

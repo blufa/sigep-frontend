@@ -6,6 +6,8 @@ export interface MinutesPoint {
 
 export interface Minutes {
   id: number;
+  meetingId: number;
+  meetingTitle: string;
   numero: string;
   date: string;
   debut: string;
@@ -25,12 +27,8 @@ export interface Minutes {
 }
 
 export interface MinutesInput {
-  numero: string;
-  date: string;
-  debut: string;
+  meetingId: number;
   fin?: string;
-  objet: string;
-  lieu?: string;
   president?: string;
   secretaire?: string;
   presents: string[];
