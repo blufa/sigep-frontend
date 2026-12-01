@@ -18,6 +18,8 @@ const DEFAULT_VALUES = {
   positionId: null,
   phone: "",
   city: "",
+  email: "",
+  profession: "",
   active: true,
   createAccount: false,
   accountRole: "AGENT" as const,

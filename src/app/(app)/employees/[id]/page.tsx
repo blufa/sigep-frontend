@@ -108,6 +108,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 positionId: employee.positionId,
                 phone: employee.phone ?? "",
                 city: employee.city ?? "",
+                email: employee.email ?? "",
+                profession: employee.profession ?? "",
                 active: employee.active,
               }}
               onSubmit={handleSubmit}

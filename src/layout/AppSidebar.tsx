@@ -12,6 +12,7 @@ import {
   GroupIcon,
   HorizontaLDots,
   ListIcon,
+  PageIcon,
   PlugInIcon,
   TableIcon,
   TimeIcon,
@@ -23,6 +24,7 @@ export type MenuKey =
   | "employees"
   | "positions"
   | "badges"
+  | "businessCards"
   | "attendance"
   | "scan"
   | "missions"
@@ -43,6 +45,7 @@ const navItems: NavItem[] = [
   { key: "employees", icon: <UserCircleIcon />, name: "Employés", path: "/employees" },
   { key: "positions", icon: <ListIcon />, name: "Postes et fonctions", path: "/positions" },
   { key: "badges", icon: <BoxCubeIcon />, name: "Badges", path: "/badges" },
+  { key: "businessCards", icon: <PageIcon />, name: "Cartes de visite", path: "/business-cards" },
   { key: "attendance", icon: <TableIcon />, name: "Pointage", path: "/attendance" },
   { key: "scan", icon: <TimeIcon />, name: "Scanner un badge", path: "/attendance/scan" },
   { key: "missions", icon: <CalenderIcon />, name: "Missions", path: "/missions", adminOnly: true },

@@ -22,6 +22,8 @@ const schema = z.object({
   positionId: z.number().nullable(),
   phone: z.string(),
   city: z.string(),
+  email: z.string(),
+  profession: z.string(),
   active: z.boolean(),
   // Compte de connexion créé en même temps que l'employé — demande explicite : "au lieu de venir
   // créer un utilisateur [séparément], lorsque je crée un employé [...] donne-moi le privilège de
@@ -47,6 +49,8 @@ export function toEmployeeInput(values: EmployeeFormValues): EmployeeInput {
     positionId: values.positionId,
     phone: values.phone,
     city: values.city,
+    email: values.email,
+    profession: values.profession,
     active: values.active,
   };
 }
@@ -128,6 +132,16 @@ export function EmployeeForm({
       <div>
         <Label htmlFor="city">Ville de travail</Label>
         <Input id="city" placeholder="Ex. Conakry" {...register("city")} />
+      </div>
+
+      <div>
+        <Label htmlFor="email">E-mail</Label>
+        <Input id="email" type="email" placeholder="Ex. nom@sniesm.gov.gn" {...register("email")} />
+      </div>
+
+      <div>
+        <Label htmlFor="profession">Profession</Label>
+        <Input id="profession" placeholder="Ex. Architecte, Ingénieur…" {...register("profession")} />
       </div>
 
       <div>

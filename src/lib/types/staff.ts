@@ -23,6 +23,10 @@ export interface Employee {
   positionId: number | null;
   phone: string | null;
   city: string | null;
+  email: string | null;
+  /** Titre professionnel/académique (ex. "Architecte") — distinct du poste occupé, affiché sur la
+   * carte de visite. */
+  profession: string | null;
   active: boolean;
 }
 
@@ -35,5 +39,7 @@ export interface EmployeeInput {
   positionId: number | null;
   phone: string;
   city: string;
+  email: string;
+  profession: string;
   active: boolean;
 }
