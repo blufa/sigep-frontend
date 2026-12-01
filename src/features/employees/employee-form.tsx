@@ -21,7 +21,10 @@ const schema = z.object({
   genre: z.enum(["HOMME", "FEMME"]),
   positionId: z.number().nullable(),
   phone: z.string(),
+  phone2: z.string(),
   city: z.string(),
+  email: z.string(),
+  profession: z.string(),
   active: z.boolean(),
   // Compte de connexion créé en même temps que l'employé — demande explicite : "au lieu de venir
   // créer un utilisateur [séparément], lorsque je crée un employé [...] donne-moi le privilège de
@@ -46,7 +49,10 @@ export function toEmployeeInput(values: EmployeeFormValues): EmployeeInput {
     genre: values.genre,
     positionId: values.positionId,
     phone: values.phone,
+    phone2: values.phone2,
     city: values.city,
+    email: values.email,
+    profession: values.profession,
     active: values.active,
   };
 }
@@ -101,6 +107,11 @@ export function EmployeeForm({
       </div>
 
       <div>
+        <Label htmlFor="phone2">Second téléphone (optionnel)</Label>
+        <Input id="phone2" placeholder="Ex. fixe, bureau…" {...register("phone2")} />
+      </div>
+
+      <div>
         <Label htmlFor="lastName">Nom</Label>
         <Input id="lastName" {...register("lastName")} />
         {errors.lastName ? <p className="mt-1 text-xs text-error-500">{errors.lastName.message}</p> : null}
@@ -128,6 +139,16 @@ export function EmployeeForm({
       <div>
         <Label htmlFor="city">Ville de travail</Label>
         <Input id="city" placeholder="Ex. Conakry" {...register("city")} />
+      </div>
+
+      <div>
+        <Label htmlFor="email">E-mail</Label>
+        <Input id="email" type="email" placeholder="Ex. nom@sniesm.gov.gn" {...register("email")} />
+      </div>
+
+      <div>
+        <Label htmlFor="profession">Profession</Label>
+        <Input id="profession" placeholder="Ex. Architecte, Ingénieur…" {...register("profession")} />
       </div>
 
       <div>

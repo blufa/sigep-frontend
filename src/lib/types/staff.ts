@@ -22,7 +22,13 @@ export interface Employee {
   genre: Genre;
   positionId: number | null;
   phone: string | null;
+  /** Second numéro (ex. fixe/bureau) — affiché sur une 2e ligne TÉL. de la carte de visite. */
+  phone2: string | null;
   city: string | null;
+  email: string | null;
+  /** Titre professionnel/académique (ex. "Architecte") — distinct du poste occupé, affiché sur la
+   * carte de visite. */
+  profession: string | null;
   active: boolean;
 }
 
@@ -34,6 +40,9 @@ export interface EmployeeInput {
   genre: Genre;
   positionId: number | null;
   phone: string;
+  phone2: string;
   city: string;
+  email: string;
+  profession: string;
   active: boolean;
 }

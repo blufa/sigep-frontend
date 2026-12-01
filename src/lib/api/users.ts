@@ -25,6 +25,13 @@ export async function updateUsername(userId: number, username: string): Promise<
   return data;
 }
 
+/** Change le rôle (ADMIN/AGENT) d'un compte existant — ex. pour donner accès à des menus réservés
+ * aux administrateurs (Missions, Réunions…) à un compte créé en AGENT. */
+export async function updateUserRole(userId: number, role: "ADMIN" | "AGENT"): Promise<AppUser> {
+  const { data } = await http.put<AppUser>(`/users/${userId}/role`, { role });
+  return data;
+}
+
 /** `menuKeys: null` lève toute restriction pour cet utilisateur. */
 export async function updateUserMenus(userId: number, menuKeys: string[] | null): Promise<AppUser> {
   const { data } = await http.put<AppUser>(`/users/${userId}/menus`, { menuKeys });
