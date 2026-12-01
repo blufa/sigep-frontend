@@ -21,6 +21,7 @@ import {
   listMinutes,
   updateMinutes,
 } from "@/lib/api/minutes";
+import { listEmployees } from "@/lib/api/employees";
 import { extractErrorMessage } from "@/lib/api/client";
 import { Minutes, MinutesInput, MinutesPoint } from "@/lib/types/minutes";
 
@@ -29,15 +30,10 @@ const textareaClass =
 
 const emptyPoint: MinutesPoint = { titre: "", discussion: "", decision: "" };
 
-function linesToText(lines: string[]): string {
-  return lines.join("\n");
-}
-
-function textToLines(text: string): string[] {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+/** Même convention que la page Réunions, pour que les noms réconciliés ici (présents/absents,
+ * simples chaînes stockées côté PV) correspondent à ceux affichés ailleurs. */
+function employeeFullName(employee: { lastName: string; firstName: string }): string {
+  return `${employee.lastName} ${employee.firstName}`;
 }
 
 export default function MinutesPage() {
@@ -57,8 +53,10 @@ export default function MinutesPage() {
   const [lieu, setLieu] = useState("");
   const [president, setPresident] = useState("");
   const [secretaire, setSecretaire] = useState("");
-  const [presentsText, setPresentsText] = useState("");
-  const [absentsText, setAbsentsText] = useState("");
+  /** Employés sélectionnés comme participants (présents ou absents) — tous présents par défaut à
+   * la sélection, {@link absentIds} ne contient que les exceptions marquées absentes. */
+  const [participantIds, setParticipantIds] = useState<number[]>([]);
+  const [absentIds, setAbsentIds] = useState<number[]>([]);
   const [points, setPoints] = useState<MinutesPoint[]>([{ ...emptyPoint }]);
   const [divers, setDivers] = useState("");
   const [signatureSecretaire, setSignatureSecretaire] = useState<string | null>(null);
@@ -69,6 +67,35 @@ export default function MinutesPage() {
     queryFn: () => listMinutes(page, 20),
   });
 
+  const { data: employees } = useQuery({
+    queryKey: ["employees", "minutes"],
+    queryFn: () => listEmployees(0, 200),
+  });
+
+  const employeeOptions = employees?.items ?? [];
+  const allParticipantsSelected =
+    employeeOptions.length > 0 && employeeOptions.every((e) => participantIds.includes(e.id));
+
+  function toggleParticipant(employeeId: number, checked: boolean) {
+    setParticipantIds((current) => (checked ? [...current, employeeId] : current.filter((id) => id !== employeeId)));
+    if (!checked) {
+      setAbsentIds((current) => current.filter((id) => id !== employeeId));
+    }
+  }
+
+  function toggleAllParticipants(checked: boolean) {
+    setParticipantIds(checked ? employeeOptions.map((e) => e.id) : []);
+    if (!checked) {
+      setAbsentIds([]);
+    }
+  }
+
+  function setParticipantAbsent(employeeId: number, absent: boolean) {
+    setAbsentIds((current) =>
+      absent ? (current.includes(employeeId) ? current : [...current, employeeId]) : current.filter((id) => id !== employeeId),
+    );
+  }
+
   function resetForm() {
     setNumero("");
     setDate("");
@@ -78,8 +105,8 @@ export default function MinutesPage() {
     setLieu("");
     setPresident("");
     setSecretaire("");
-    setPresentsText("");
-    setAbsentsText("");
+    setParticipantIds([]);
+    setAbsentIds([]);
     setPoints([{ ...emptyPoint }]);
     setDivers("");
     setSignatureSecretaire(null);
@@ -102,8 +129,11 @@ export default function MinutesPage() {
     setLieu(minutes.lieu ?? "");
     setPresident(minutes.president ?? "");
     setSecretaire(minutes.secretaire ?? "");
-    setPresentsText(linesToText(minutes.presents));
-    setAbsentsText(linesToText(minutes.absents));
+    const idByName = new Map(employeeOptions.map((e) => [employeeFullName(e), e.id]));
+    const presentIds = minutes.presents.map((name) => idByName.get(name)).filter((id): id is number => id !== undefined);
+    const absentIdsFromNames = minutes.absents.map((name) => idByName.get(name)).filter((id): id is number => id !== undefined);
+    setParticipantIds([...presentIds, ...absentIdsFromNames]);
+    setAbsentIds(absentIdsFromNames);
     setPoints(minutes.points.length > 0 ? minutes.points : [{ ...emptyPoint }]);
     setDivers(minutes.divers ?? "");
     setSignatureSecretaire(minutes.signatureSecretaire);
@@ -166,6 +196,9 @@ export default function MinutesPage() {
       return;
     }
     const validPoints = points.filter((p) => p.titre.trim().length > 0);
+    const nameById = new Map(employeeOptions.map((e) => [e.id, employeeFullName(e)]));
+    const presents = participantIds.filter((id) => !absentIds.includes(id)).map((id) => nameById.get(id)!).filter(Boolean);
+    const absents = absentIds.map((id) => nameById.get(id)!).filter(Boolean);
     saveMutation.mutate({
       numero: numero.trim(),
       date,
@@ -175,8 +208,8 @@ export default function MinutesPage() {
       lieu: lieu.trim() || undefined,
       president: president.trim() || undefined,
       secretaire: secretaire.trim() || undefined,
-      presents: textToLines(presentsText),
-      absents: textToLines(absentsText),
+      presents,
+      absents,
       points: validPoints,
       divers: divers.trim() || undefined,
       signatureSecretaire,
@@ -261,26 +294,55 @@ export default function MinutesPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="pv-presents">Présents — un nom par ligne</Label>
-                  <textarea
-                    id="pv-presents"
-                    rows={4}
-                    className={textareaClass}
-                    value={presentsText}
-                    onChange={(e) => setPresentsText(e.target.value)}
-                  />
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <Label className="mb-0">Participants</Label>
+                  <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={allParticipantsSelected}
+                      onChange={(e) => toggleAllParticipants(e.target.checked)}
+                    />
+                    Tout sélectionner
+                  </label>
                 </div>
-                <div>
-                  <Label htmlFor="pv-absents">Absents / excusés — un nom par ligne</Label>
-                  <textarea
-                    id="pv-absents"
-                    rows={4}
-                    className={textareaClass}
-                    value={absentsText}
-                    onChange={(e) => setAbsentsText(e.target.value)}
-                  />
+                <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 dark:border-gray-800">
+                  {employeeOptions.map((employee) => {
+                    const checked = participantIds.includes(employee.id);
+                    const absent = absentIds.includes(employee.id);
+                    return (
+                      <div key={employee.id} className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4"
+                            checked={checked}
+                            onChange={(e) => toggleParticipant(employee.id, e.target.checked)}
+                          />
+                          {employee.lastName} {employee.firstName}
+                        </label>
+                        {checked ? (
+                          <div className="flex shrink-0 overflow-hidden rounded-md border border-gray-300 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => setParticipantAbsent(employee.id, false)}
+                              className={`px-2 py-1 ${!absent ? "bg-brand-500 text-white" : "text-gray-600"}`}
+                            >
+                              Présent
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setParticipantAbsent(employee.id, true)}
+                              className={`px-2 py-1 ${absent ? "bg-error-500 text-white" : "text-gray-600"}`}
+                            >
+                              Absent
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
