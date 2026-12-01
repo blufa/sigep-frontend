@@ -107,6 +107,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 genre: employee.genre,
                 positionId: employee.positionId,
                 phone: employee.phone ?? "",
+                phone2: employee.phone2 ?? "",
                 city: employee.city ?? "",
                 email: employee.email ?? "",
                 profession: employee.profession ?? "",

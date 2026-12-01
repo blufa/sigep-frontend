@@ -50,7 +50,7 @@ export function IdBadge({
     <div className="space-y-3">
       <div ref={badgeRef}>
         <div
-          className="relative mx-auto flex w-[300px] flex-col overflow-hidden rounded-[16px] bg-white shadow-theme-md print:h-[85.6mm] print:w-[54mm] print:min-h-0 print:overflow-hidden print:rounded-none print:shadow-none print:break-inside-avoid"
+          className="relative mx-auto flex w-[300px] flex-col overflow-hidden rounded-[16px] bg-white shadow-theme-md print:h-[85.407mm] print:w-[55.125mm] print:min-h-0 print:overflow-hidden print:rounded-none print:shadow-none print:break-inside-avoid"
           style={{ color: INK, fontFamily: "var(--font-sora, inherit)" }}
         >
           <div className="flex h-[7px] shrink-0 print:h-[1.3mm]">

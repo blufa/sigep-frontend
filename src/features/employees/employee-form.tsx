@@ -21,6 +21,7 @@ const schema = z.object({
   genre: z.enum(["HOMME", "FEMME"]),
   positionId: z.number().nullable(),
   phone: z.string(),
+  phone2: z.string(),
   city: z.string(),
   email: z.string(),
   profession: z.string(),
@@ -48,6 +49,7 @@ export function toEmployeeInput(values: EmployeeFormValues): EmployeeInput {
     genre: values.genre,
     positionId: values.positionId,
     phone: values.phone,
+    phone2: values.phone2,
     city: values.city,
     email: values.email,
     profession: values.profession,
@@ -102,6 +104,11 @@ export function EmployeeForm({
       <div>
         <Label htmlFor="phone">Téléphone</Label>
         <Input id="phone" {...register("phone")} />
+      </div>
+
+      <div>
+        <Label htmlFor="phone2">Second téléphone (optionnel)</Label>
+        <Input id="phone2" placeholder="Ex. fixe, bureau…" {...register("phone2")} />
       </div>
 
       <div>

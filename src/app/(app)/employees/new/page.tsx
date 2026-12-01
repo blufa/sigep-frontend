@@ -17,6 +17,7 @@ const DEFAULT_VALUES = {
   genre: "HOMME" as const,
   positionId: null,
   phone: "",
+  phone2: "",
   city: "",
   email: "",
   profession: "",
