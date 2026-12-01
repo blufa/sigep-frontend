@@ -17,8 +17,9 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 import { Modal } from "@/components/ui/modal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/layout/page-header";
-import { createUser, listUsers, resetUserPassword, updateUserMenus, updateUsername } from "@/lib/api/users";
+import { createUser, listUsers, resetUserPassword, updateUserMenus, updateUserRole, updateUsername } from "@/lib/api/users";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useAuth } from "@/providers/auth-provider";
 import { ALL_MENU_ITEMS } from "@/layout/AppSidebar";
@@ -104,6 +105,18 @@ export default function UsersPage() {
       setNewUsername("");
     },
     onError: (error) => toast.error(extractErrorMessage(error, "Échec de la mise à jour de l'identifiant")),
+  });
+
+  const [roleChangeFor, setRoleChangeFor] = useState<AppUser | null>(null);
+
+  const roleMutation = useMutation({
+    mutationFn: ({ id, role }: { id: number; role: "ADMIN" | "AGENT" }) => updateUserRole(id, role),
+    onSuccess: () => {
+      toast.success("Rôle mis à jour");
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setRoleChangeFor(null);
+    },
+    onError: (error) => toast.error(extractErrorMessage(error, "Échec de la mise à jour du rôle")),
   });
 
   const menusMutation = useMutation({
@@ -300,6 +313,9 @@ export default function UsersPage() {
                         <Button variant="outline" size="sm" onClick={() => openMenuEditor(user)}>
                           Gérer les menus
                         </Button>
+                        <Button variant="outline" size="sm" onClick={() => setRoleChangeFor(user)}>
+                          {user.role === "ADMIN" ? "Passer en Agent" : "Passer en Administrateur"}
+                        </Button>
                       </div>
                     )}
                   </TableCell>
@@ -370,6 +386,24 @@ export default function UsersPage() {
           </Button>
         </div>
       </Modal>
+      <ConfirmDialog
+        isOpen={roleChangeFor !== null}
+        title={roleChangeFor?.role === "ADMIN" ? "Passer ce compte en Agent ?" : "Passer ce compte en Administrateur ?"}
+        description={
+          roleChangeFor
+            ? roleChangeFor.role === "ADMIN"
+              ? `${roleChangeFor.fullName} perdra l'accès aux menus réservés aux administrateurs (Missions, Réunions, Utilisateurs, Paramètres).`
+              : `${roleChangeFor.fullName} aura accès à tous les menus, y compris Missions, Réunions, Utilisateurs et Paramètres.`
+            : undefined
+        }
+        confirmLabel="Confirmer"
+        isLoading={roleMutation.isPending}
+        onConfirm={() =>
+          roleChangeFor &&
+          roleMutation.mutate({ id: roleChangeFor.id, role: roleChangeFor.role === "ADMIN" ? "AGENT" : "ADMIN" })
+        }
+        onCancel={() => setRoleChangeFor(null)}
+      />
     </div>
   );
 }
