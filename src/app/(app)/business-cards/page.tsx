@@ -120,6 +120,7 @@ export default function BusinessCardsPage() {
         pdfUrl={isLoadingPreview ? null : pdfUrl}
         title={selectedIds.length === 1 ? "Carte de visite" : "Planche de cartes de visite"}
         onDownload={handleDownload}
+        twoPage={selectedIds.length === 1}
       />
     </div>
   );

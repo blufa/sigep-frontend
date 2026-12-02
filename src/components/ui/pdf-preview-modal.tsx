@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Printer, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -15,19 +16,33 @@ export function PdfPreviewModal({
   pdfUrl,
   title,
   onDownload,
+  twoPage = false,
 }: {
   isOpen: boolean;
   onClose: () => void;
   pdfUrl: string | null;
   title: string;
   onDownload: () => void;
+  /** Document de 2 pages (recto/verso) — affiche un sélecteur de page explicite, le défilement
+   * tactile dans un <iframe> PDF imbriqué n'étant pas fiable sur mobile/tablette (certains
+   * navigateurs n'affichent alors que la première page, sans aucun moyen de faire défiler). */
+  twoPage?: boolean;
 }) {
+  const [page, setPage] = useState(1);
+  const [lastPdfUrl, setLastPdfUrl] = useState(pdfUrl);
+  if (pdfUrl !== lastPdfUrl) {
+    setLastPdfUrl(pdfUrl);
+    setPage(1);
+  }
+
   if (!isOpen) return null;
 
   function handlePrint() {
     const iframe = document.getElementById("pdf-preview-frame") as HTMLIFrameElement | null;
     iframe?.contentWindow?.print();
   }
+
+  const frameSrc = pdfUrl ? (twoPage ? `${pdfUrl}#page=${page}` : pdfUrl) : null;
 
   return (
     <div className="fixed inset-0 z-99999 flex items-center justify-center bg-gray-400/50 p-4 backdrop-blur-[8px]">
@@ -51,9 +66,27 @@ export function PdfPreviewModal({
             </button>
           </div>
         </div>
+        {twoPage && pdfUrl ? (
+          <div className="flex shrink-0 justify-center gap-2 border-b border-gray-200 bg-gray-50 py-2 dark:border-gray-800 dark:bg-gray-900">
+            <button
+              type="button"
+              onClick={() => setPage(1)}
+              className={`rounded-md px-3 py-1 text-sm font-medium ${page === 1 ? "bg-brand-500 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+            >
+              Recto
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage(2)}
+              className={`rounded-md px-3 py-1 text-sm font-medium ${page === 2 ? "bg-brand-500 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+            >
+              Verso
+            </button>
+          </div>
+        ) : null}
         <div className="min-h-0 flex-1 bg-gray-100 dark:bg-gray-950">
-          {pdfUrl ? (
-            <iframe id="pdf-preview-frame" src={pdfUrl} title={title} className="h-full w-full" />
+          {frameSrc ? (
+            <iframe id="pdf-preview-frame" src={frameSrc} title={title} className="h-full w-full" />
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-gray-500">Génération du PDF…</div>
           )}
