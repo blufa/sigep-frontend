@@ -1,0 +1,11 @@
+CHARTE SNIESM — COULEURS
+
+Bleu institutionnel  #12345A  RVB 18, 52, 90
+Bleu secondaire      #1E5AA8  RVB 30, 90, 168
+Vert                 #16834A  RVB 22, 131, 74
+Gris texte           #263445  RVB 38, 52, 69
+Gris clair           #F4F6F8  RVB 244, 246, 248
+Jaune doré (accent)  #F2B544  RVB 242, 181, 68
+
+Polices : Archivo ExtraBold (logo), Source Serif 4 (titres), Source Sans 3 (textes)
+CMJN à confirmer par épreuve chez l'imprimeur.
