@@ -30,6 +30,7 @@ export type MenuKey =
   | "missions"
   | "leaves"
   | "stock"
+  | "deliveries"
   | "meetings"
   | "minutes"
   | "users"
@@ -54,6 +55,7 @@ const navItems: NavItem[] = [
   { key: "missions", icon: <CalenderIcon />, name: "Missions", path: "/missions", adminOnly: true },
   { key: "leaves", icon: <CalenderIcon />, name: "Congés", path: "/leaves", adminOnly: true },
   { key: "stock", icon: <BoxCubeIcon />, name: "Stocks", path: "/stock", adminOnly: true },
+  { key: "deliveries", icon: <BoxCubeIcon />, name: "Livraisons", path: "/deliveries", adminOnly: true },
   { key: "meetings", icon: <GroupIcon />, name: "Réunions", path: "/meetings", adminOnly: true },
   { key: "minutes", icon: <DocsIcon />, name: "Procès-verbaux", path: "/minutes", adminOnly: true },
   { key: "users", icon: <PlugInIcon />, name: "Utilisateurs", path: "/users", adminOnly: true },
