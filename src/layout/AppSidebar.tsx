@@ -29,6 +29,7 @@ export type MenuKey =
   | "scan"
   | "missions"
   | "leaves"
+  | "stock"
   | "meetings"
   | "minutes"
   | "users"
@@ -52,6 +53,7 @@ const navItems: NavItem[] = [
   { key: "scan", icon: <TimeIcon />, name: "Scanner un badge", path: "/attendance/scan" },
   { key: "missions", icon: <CalenderIcon />, name: "Missions", path: "/missions", adminOnly: true },
   { key: "leaves", icon: <CalenderIcon />, name: "Congés", path: "/leaves", adminOnly: true },
+  { key: "stock", icon: <BoxCubeIcon />, name: "Stocks", path: "/stock", adminOnly: true },
   { key: "meetings", icon: <GroupIcon />, name: "Réunions", path: "/meetings", adminOnly: true },
   { key: "minutes", icon: <DocsIcon />, name: "Procès-verbaux", path: "/minutes", adminOnly: true },
   { key: "users", icon: <PlugInIcon />, name: "Utilisateurs", path: "/users", adminOnly: true },
