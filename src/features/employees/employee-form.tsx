@@ -26,6 +26,7 @@ const schema = z.object({
   email: z.string(),
   profession: z.string(),
   active: z.boolean(),
+  absenceSmsExcluded: z.boolean(),
   // Compte de connexion créé en même temps que l'employé — demande explicite : "au lieu de venir
   // créer un utilisateur [séparément], lorsque je crée un employé [...] donne-moi le privilège de
   // lui créer un compte". Validés à la main dans le gestionnaire onSubmit de la page (pas ici) :
@@ -54,6 +55,7 @@ export function toEmployeeInput(values: EmployeeFormValues): EmployeeInput {
     email: values.email,
     profession: values.profession,
     active: values.active,
+    absenceSmsExcluded: values.absenceSmsExcluded,
   };
 }
 
@@ -175,6 +177,18 @@ export function EmployeeForm({
         <input id="active" type="checkbox" className="h-4 w-4" {...register("active")} />
         <Label htmlFor="active" className="mb-0">
           Employé actif
+        </Label>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <input
+          id="absenceSmsExcluded"
+          type="checkbox"
+          className="h-4 w-4"
+          {...register("absenceSmsExcluded")}
+        />
+        <Label htmlFor="absenceSmsExcluded" className="mb-0">
+          Ne pas envoyer le SMS d&apos;absence (ex. agent de terrain)
         </Label>
       </div>
 

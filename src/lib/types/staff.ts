@@ -30,6 +30,8 @@ export interface Employee {
    * carte de visite. */
   profession: string | null;
   active: boolean;
+  /** Exclu du SMS automatique d'absence (ex. agent de terrain régulièrement hors bureau). */
+  absenceSmsExcluded: boolean;
 }
 
 export interface EmployeeInput {
@@ -45,4 +47,5 @@ export interface EmployeeInput {
   email: string;
   profession: string;
   active: boolean;
+  absenceSmsExcluded: boolean;
 }

@@ -112,6 +112,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 email: employee.email ?? "",
                 profession: employee.profession ?? "",
                 active: employee.active,
+                absenceSmsExcluded: employee.absenceSmsExcluded,
               }}
               onSubmit={handleSubmit}
               submitLabel="Enregistrer les modifications"
