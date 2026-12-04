@@ -32,12 +32,14 @@ const STATUS_LABEL: Record<DailyStatus, string> = {
   ABSENT: "Absent",
   RETARD: "Retard",
   EN_MISSION: "En mission",
+  EN_CONGE: "En congé",
 };
 const STATUS_TONE: Record<DailyStatus, "success" | "danger" | "accent" | "neutral"> = {
   PRESENT: "success",
   ABSENT: "danger",
   RETARD: "accent",
   EN_MISSION: "neutral",
+  EN_CONGE: "neutral",
 };
 
 export default function AttendanceHistoryPage() {
@@ -232,6 +234,7 @@ export default function AttendanceHistoryPage() {
               <option value="ABSENT">Absents</option>
               <option value="RETARD">En retard</option>
               <option value="EN_MISSION">En mission</option>
+              <option value="EN_CONGE">En congé</option>
             </Select>
           </div>
           {statusFilter ? (

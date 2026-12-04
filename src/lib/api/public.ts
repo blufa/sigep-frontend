@@ -5,7 +5,7 @@ const BASE_URL = `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:80
 // Client dédié aux endpoints publics (sans authentification) — jamais d'Authorization, jamais le
 // redirect-to-login global du client admin (src/lib/api/client.ts), même si un jeton (expiré ou
 // non) traîne dans le localStorage d'un précédent utilisateur sur la même machine.
-const publicHttp = axios.create({ baseURL: BASE_URL, timeout: 15_000 });
+export const publicHttp = axios.create({ baseURL: BASE_URL, timeout: 15_000 });
 
 export interface PublicBadgeVerification {
   valid: boolean;

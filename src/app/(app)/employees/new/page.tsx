@@ -22,6 +22,7 @@ const DEFAULT_VALUES = {
   email: "",
   profession: "",
   active: true,
+  absenceSmsExcluded: false,
   createAccount: false,
   accountRole: "AGENT" as const,
   accountPassword: "",
