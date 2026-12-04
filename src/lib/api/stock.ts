@@ -21,6 +21,20 @@ export async function deleteStockItem(id: number): Promise<void> {
   await http.delete(`/stock-items/${id}`);
 }
 
+/** Étiquette QR permanente d'un article, à imprimer et coller en entrepôt — retourne une URL blob
+ * locale pour prévisualisation (voir `PdfPreviewModal`), appelant responsable de
+ * `URL.revokeObjectURL` une fois fermé. */
+export async function getStockItemLabelPdfBlobUrl(itemId: number): Promise<string> {
+  const { data } = await http.get<Blob>(`/stock-items/${itemId}/label`, { responseType: "blob" });
+  return URL.createObjectURL(data);
+}
+
+/** Même étiquette, planche A4 (grille) pour plusieurs articles à la fois. */
+export async function getStockItemLabelSheetPdfBlobUrl(itemIds: number[]): Promise<string> {
+  const { data } = await http.post<Blob>("/stock-items/labels/sheet", { itemIds }, { responseType: "blob" });
+  return URL.createObjectURL(data);
+}
+
 export async function listWarehouses(page = 0, size = 50): Promise<PageResponse<Warehouse>> {
   const { data } = await http.get<PageResponse<Warehouse>>("/warehouses", { params: { page, size } });
   return data;

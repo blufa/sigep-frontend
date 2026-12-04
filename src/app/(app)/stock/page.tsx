@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
@@ -18,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 import { PageHeader } from "@/components/layout/page-header";
+import { PdfPreviewModal } from "@/components/ui/pdf-preview-modal";
 import {
   createStockItem,
   createStockMovement,
@@ -25,6 +27,8 @@ import {
   deleteStockItem,
   deleteStockMovement,
   deleteWarehouse,
+  getStockItemLabelPdfBlobUrl,
+  getStockItemLabelSheetPdfBlobUrl,
   listStockItems,
   listStockMovements,
   listWarehouses,
@@ -37,7 +41,17 @@ import { StockItem, StockMovement, Warehouse } from "@/lib/types/stock";
 type Tab = "items" | "warehouses" | "movements";
 
 export default function StockPage() {
-  const [tab, setTab] = useState<Tab>("items");
+  return (
+    <Suspense fallback={null}>
+      <StockPageContent />
+    </Suspense>
+  );
+}
+
+function StockPageContent() {
+  const searchParams = useSearchParams();
+  const moveItemId = searchParams.get("moveItemId") ?? undefined;
+  const [tab, setTab] = useState<Tab>(moveItemId ? "movements" : "items");
 
   return (
     <div>
@@ -60,7 +74,7 @@ export default function StockPage() {
 
       {tab === "items" ? <ItemsTab /> : null}
       {tab === "warehouses" ? <WarehousesTab /> : null}
-      {tab === "movements" ? <MovementsTab /> : null}
+      {tab === "movements" ? <MovementsTab initialItemId={moveItemId} /> : null}
     </div>
   );
 }
@@ -90,6 +104,43 @@ function ItemsTab() {
   const [showForm, setShowForm] = useState(false);
   const [page, setPage] = useState(0);
   const [itemToDelete, setItemToDelete] = useState<StockItem | null>(null);
+  const [checkedIds, setCheckedIds] = useState<number[]>([]);
+  const [labelPdfUrl, setLabelPdfUrl] = useState<string | null>(null);
+  const [isLabelPreviewOpen, setIsLabelPreviewOpen] = useState(false);
+  const [isLoadingLabels, setIsLoadingLabels] = useState(false);
+
+  function toggleChecked(id: number) {
+    setCheckedIds((current) => (current.includes(id) ? current.filter((v) => v !== id) : [...current, id]));
+  }
+
+  async function handlePrintLabels() {
+    if (checkedIds.length === 0) return;
+    setIsLabelPreviewOpen(true);
+    setIsLoadingLabels(true);
+    try {
+      const url =
+        checkedIds.length === 1
+          ? await getStockItemLabelPdfBlobUrl(checkedIds[0])
+          : await getStockItemLabelSheetPdfBlobUrl(checkedIds);
+      setLabelPdfUrl((previous) => {
+        if (previous) URL.revokeObjectURL(previous);
+        return url;
+      });
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Impossible de générer les étiquettes"));
+      setIsLabelPreviewOpen(false);
+    } finally {
+      setIsLoadingLabels(false);
+    }
+  }
+
+  function handleDownloadLabels() {
+    if (!labelPdfUrl) return;
+    const link = document.createElement("a");
+    link.href = labelPdfUrl;
+    link.download = checkedIds.length === 1 ? "etiquette-article.pdf" : "planche-etiquettes-articles.pdf";
+    link.click();
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ["stock-items", page],
@@ -173,7 +224,10 @@ function ItemsTab() {
 
   return (
     <div>
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex justify-end gap-2">
+        <Button variant="outline" onClick={handlePrintLabels} disabled={checkedIds.length === 0}>
+          Étiquettes QR ({checkedIds.length})
+        </Button>
         <Button onClick={() => (showForm ? setShowForm(false) : openCreate())}>
           {showForm ? "Fermer" : "Nouvel article"}
         </Button>
@@ -254,9 +308,9 @@ function ItemsTab() {
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
-                {["Nom", "Catégorie", "Unité", "Conditionnement", "Statut", ""].map((label) => (
+                {["", "Nom", "Catégorie", "Unité", "Conditionnement", "Statut", ""].map((label, i) => (
                   <TableCell
-                    key={label}
+                    key={i}
                     isHeader
                     className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
                   >
@@ -268,13 +322,21 @@ function ItemsTab() {
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={7} className="px-5 py-4 text-sm text-gray-500">
                     Chargement…
                   </TableCell>
                 </TableRow>
               ) : null}
               {data?.items.map((item) => (
                 <TableRow key={item.id}>
+                  <TableCell className="px-5 py-4">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={checkedIds.includes(item.id)}
+                      onChange={() => toggleChecked(item.id)}
+                    />
+                  </TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-800 dark:text-white/90">{item.name}</TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{item.category}</TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{item.unit ?? "—"}</TableCell>
@@ -298,7 +360,7 @@ function ItemsTab() {
               ))}
               {!isLoading && data?.items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={7} className="px-5 py-4 text-sm text-gray-500">
                     Aucun article enregistré.
                   </TableCell>
                 </TableRow>
@@ -324,6 +386,14 @@ function ItemsTab() {
         isLoading={deleteMutation.isPending}
         onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
         onCancel={() => setItemToDelete(null)}
+      />
+
+      <PdfPreviewModal
+        isOpen={isLabelPreviewOpen}
+        onClose={() => setIsLabelPreviewOpen(false)}
+        pdfUrl={isLoadingLabels ? null : labelPdfUrl}
+        title={checkedIds.length === 1 ? "Étiquette article" : "Planche d'étiquettes articles"}
+        onDownload={handleDownloadLabels}
       />
     </div>
   );
@@ -541,9 +611,9 @@ const MOVEMENT_DEFAULTS: MovementFormValues = {
   note: "",
 };
 
-function MovementsTab() {
+function MovementsTab({ initialItemId }: { initialItemId?: string }) {
   const queryClient = useQueryClient();
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(!!initialItemId);
   const [page, setPage] = useState(0);
   const [movementToDelete, setMovementToDelete] = useState<StockMovement | null>(null);
 
@@ -572,8 +642,16 @@ function MovementsTab() {
     formState: { errors, isSubmitting },
   } = useForm<MovementFormValues>({
     resolver: zodResolver(movementSchema),
-    defaultValues: MOVEMENT_DEFAULTS,
+    defaultValues: { ...MOVEMENT_DEFAULTS, itemId: initialItemId ?? "" },
   });
+
+  // Ouvert via le lien permanent d'une étiquette QR article (voir StockItemLabelPdfGenerator) —
+  // l'article scanné doit être pré-sélectionné dès que la liste est chargée.
+  useEffect(() => {
+    if (initialItemId) {
+      setValue("itemId", initialItemId);
+    }
+  }, [initialItemId, setValue]);
 
   const selectedItemId = watch("itemId");
   const packageCount = watch("packageCount");
