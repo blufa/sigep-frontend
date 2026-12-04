@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+# régénéré par "postinstall" depuis node_modules/pdfjs-dist à chaque npm install
+/public/pdf.worker.min.mjs
 /.pnp
 .pnp.*
 .yarn/*
