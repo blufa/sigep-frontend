@@ -22,6 +22,7 @@ export interface Delivery {
   signatureReceptionnaire: string | null;
   recipientName: string | null;
   discrepancyNote: string | null;
+  packageCount: number;
   lines: DeliveryLine[];
   createdAt: string;
   confirmedAt: string | null;
@@ -37,6 +38,7 @@ export interface DeliveryInput {
   destinationName: string;
   destinationContact?: string;
   destinationPhone?: string;
+  packageCount?: number;
   lines: DeliveryLineInput[];
 }
 

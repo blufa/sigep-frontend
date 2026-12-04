@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { SelectSearch } from "@/components/ui/select-search";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,6 +17,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PdfPreviewModal } from "@/components/ui/pdf-preview-modal";
 import { createDelivery, getDeliveryPdfBlobUrl, listDeliveries } from "@/lib/api/deliveries";
 import { listStockItems, listWarehouses } from "@/lib/api/stock";
+import { listDeliveryRecipients } from "@/lib/api/recipients";
 import { extractErrorMessage } from "@/lib/api/client";
 import { Delivery, DeliveryLineInput, DeliveryStatus } from "@/lib/types/delivery";
 
@@ -36,10 +38,27 @@ export default function DeliveriesPage() {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   const [warehouseId, setWarehouseId] = useState("");
+  const [recipientId, setRecipientId] = useState("");
   const [destinationName, setDestinationName] = useState("");
   const [destinationContact, setDestinationContact] = useState("");
   const [destinationPhone, setDestinationPhone] = useState("");
+  const [packageCount, setPackageCount] = useState("1");
   const [lines, setLines] = useState<DeliveryLineInput[]>([{ ...emptyLine }]);
+
+  const { data: recipients } = useQuery({
+    queryKey: ["delivery-recipients", "deliveries"],
+    queryFn: () => listDeliveryRecipients(0, 500),
+  });
+
+  function selectRecipient(id: string) {
+    setRecipientId(id);
+    const recipient = (recipients?.items ?? []).find((r) => String(r.id) === id);
+    if (recipient) {
+      setDestinationName(recipient.name);
+      setDestinationContact(recipient.contactName ?? "");
+      setDestinationPhone(recipient.contactPhone ?? "");
+    }
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ["deliveries", page, statusFilter],
@@ -58,9 +77,11 @@ export default function DeliveriesPage() {
 
   function resetForm() {
     setWarehouseId("");
+    setRecipientId("");
     setDestinationName("");
     setDestinationContact("");
     setDestinationPhone("");
+    setPackageCount("1");
     setLines([{ ...emptyLine }]);
   }
 
@@ -102,6 +123,7 @@ export default function DeliveriesPage() {
         destinationName,
         destinationContact: destinationContact || undefined,
         destinationPhone: destinationPhone || undefined,
+        packageCount: Number(packageCount) || 1,
         lines: lines.filter((l) => l.itemId > 0),
       }),
     onSuccess: async (saved) => {
@@ -164,14 +186,26 @@ export default function DeliveriesPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <Label htmlFor="delivery-warehouse">Entrepôt d&apos;origine</Label>
-                  <Select id="delivery-warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
-                    <option value="">Sélectionner…</option>
-                    {(warehouses?.items ?? []).map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))}
-                  </Select>
+                  <SelectSearch
+                    id="delivery-warehouse"
+                    value={warehouseId}
+                    onChange={setWarehouseId}
+                    placeholder="Rechercher un entrepôt…"
+                    options={(warehouses?.items ?? []).map((w) => ({ value: String(w.id), label: w.name }))}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="delivery-recipient">Destinataire connu (optionnel)</Label>
+                  <SelectSearch
+                    id="delivery-recipient"
+                    value={recipientId}
+                    onChange={selectRecipient}
+                    placeholder="Rechercher une école/DPE/DCE…"
+                    options={(recipients?.items ?? []).map((r) => ({ value: String(r.id), label: r.name }))}
+                  />
+                  <p className="mt-1 text-xs text-gray-400">
+                    Remplit la destination ci-dessous — ou laissez vide et saisissez-la directement.
+                  </p>
                 </div>
                 <div>
                   <Label htmlFor="delivery-destination">Destination (école/DPE/DCE)</Label>
@@ -190,6 +224,17 @@ export default function DeliveriesPage() {
                   <Label htmlFor="delivery-phone">Téléphone destinataire (optionnel)</Label>
                   <Input id="delivery-phone" value={destinationPhone} onChange={(e) => setDestinationPhone(e.target.value)} />
                 </div>
+                <div>
+                  <Label htmlFor="delivery-package-count">Nombre de colis</Label>
+                  <Input
+                    id="delivery-package-count"
+                    type="number"
+                    min={1}
+                    value={packageCount}
+                    onChange={(e) => setPackageCount(e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-gray-400">Une étiquette QR à coller sera générée par colis.</p>
+                </div>
               </div>
 
               <div>
@@ -203,17 +248,12 @@ export default function DeliveriesPage() {
                   {lines.map((line, index) => (
                     <div key={index} className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-5 sm:items-end dark:border-gray-800">
                       <div className="sm:col-span-3">
-                        <Select
-                          value={line.itemId || ""}
-                          onChange={(e) => updateLine(index, "itemId", Number(e.target.value))}
-                        >
-                          <option value="">Sélectionner un article…</option>
-                          {(items?.items ?? []).map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name}
-                            </option>
-                          ))}
-                        </Select>
+                        <SelectSearch
+                          value={line.itemId ? String(line.itemId) : ""}
+                          onChange={(value) => updateLine(index, "itemId", Number(value))}
+                          placeholder="Rechercher un article…"
+                          options={(items?.items ?? []).map((item) => ({ value: String(item.id), label: item.name }))}
+                        />
                       </div>
                       <div>
                         <Input
