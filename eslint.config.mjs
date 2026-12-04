@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Worker pdf.js copié dans public/ par le script "prebuild"/"postinstall" (voir package.json) —
+    // code minifié tiers, jamais écrit par nous, pas commité (voir .gitignore).
+    "public/pdf.worker.min.mjs",
   ]),
 ]);
 

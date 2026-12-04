@@ -34,15 +34,15 @@ export function PdfPreviewModal({
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    if (!pdfUrl) {
-      setPageImages([]);
-      return;
-    }
+    // Rien à faire tant qu'il n'y a pas d'URL : l'affichage ci-dessous masque déjà pageImages
+    // derrière le placeholder "Génération du PDF…" dans ce cas (voir `!pdfUrl || isRendering`),
+    // pas besoin de réinitialiser l'état ici.
+    if (!pdfUrl) return;
     let cancelled = false;
-    setIsRendering(true);
-    setPageImages([]);
 
     (async () => {
+      setIsRendering(true);
+      setPageImages([]);
       const pdfjsLib = await import("pdfjs-dist");
       pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
