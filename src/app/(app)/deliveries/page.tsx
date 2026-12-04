@@ -331,7 +331,7 @@ export default function DeliveriesPage() {
               ) : null}
               {data?.items.map((delivery: Delivery) => (
                 <TableRow key={delivery.id}>
-                  <TableCell className="px-5 py-4 text-sm text-gray-800 dark:text-white/90">{delivery.id}</TableCell>
+                  <TableCell className="px-5 py-4 text-sm text-gray-800 dark:text-white/90">{delivery.numero}</TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
                     {dayjs(delivery.createdAt).format("DD/MM/YYYY")}
                   </TableCell>

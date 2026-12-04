@@ -11,6 +11,7 @@ export interface DeliveryLine {
 
 export interface Delivery {
   id: number;
+  numero: string;
   warehouseId: number;
   warehouseName: string;
   destinationName: string;
