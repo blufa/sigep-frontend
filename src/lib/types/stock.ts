@@ -1,17 +1,19 @@
-export type StockItemCategory = "TABLE_BANC" | "MANUEL" | "KIT" | "AUTRE";
-
 export interface StockItem {
   id: number;
   name: string;
-  category: StockItemCategory;
+  category: string;
   unit: string | null;
+  packageLabel: string | null;
+  packageQuantity: number | null;
   active: boolean;
 }
 
 export interface StockItemInput {
   name: string;
-  category: StockItemCategory;
+  category: string;
   unit: string;
+  packageLabel?: string;
+  packageQuantity?: number;
   active: boolean;
 }
 

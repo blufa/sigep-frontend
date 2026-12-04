@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import dayjs from "dayjs";
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { SelectSearch } from "@/components/ui/select-search";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,6 +22,9 @@ import {
   createStockItem,
   createStockMovement,
   createWarehouse,
+  deleteStockItem,
+  deleteStockMovement,
+  deleteWarehouse,
   listStockItems,
   listStockMovements,
   listWarehouses,
@@ -27,14 +32,7 @@ import {
   updateWarehouse,
 } from "@/lib/api/stock";
 import { extractErrorMessage } from "@/lib/api/client";
-import { StockItem, StockItemCategory, Warehouse } from "@/lib/types/stock";
-
-const CATEGORY_LABEL: Record<StockItemCategory, string> = {
-  TABLE_BANC: "Table-banc",
-  MANUEL: "Manuel",
-  KIT: "Kit",
-  AUTRE: "Autre",
-};
+import { StockItem, StockMovement, Warehouse } from "@/lib/types/stock";
 
 type Tab = "items" | "warehouses" | "movements";
 
@@ -69,22 +67,45 @@ export default function StockPage() {
 
 const itemSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
-  category: z.enum(["TABLE_BANC", "MANUEL", "KIT", "AUTRE"]),
+  category: z.string().min(1, "La catégorie est requise"),
   unit: z.string(),
+  packageLabel: z.string().optional(),
+  packageQuantity: z.string().optional(),
   active: z.boolean(),
 });
 type ItemFormValues = z.infer<typeof itemSchema>;
+
+const ITEM_DEFAULTS: ItemFormValues = {
+  name: "",
+  category: "",
+  unit: "",
+  packageLabel: "",
+  packageQuantity: "",
+  active: true,
+};
 
 function ItemsTab() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<StockItem | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [page, setPage] = useState(0);
+  const [itemToDelete, setItemToDelete] = useState<StockItem | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["stock-items", page],
     queryFn: () => listStockItems(page, 20),
   });
+
+  // Toutes les catégories déjà utilisées, proposées en suggestions pour éviter de retaper
+  // plusieurs variantes du même libellé (le champ reste du texte libre).
+  const { data: allItems } = useQuery({
+    queryKey: ["stock-items", "all"],
+    queryFn: () => listStockItems(0, 500),
+  });
+  const categorySuggestions = useMemo(
+    () => [...new Set((allItems?.items ?? []).map((i) => i.category).filter(Boolean))],
+    [allItems],
+  );
 
   const {
     register,
@@ -93,30 +114,60 @@ function ItemsTab() {
     formState: { errors, isSubmitting },
   } = useForm<ItemFormValues>({
     resolver: zodResolver(itemSchema),
-    defaultValues: { name: "", category: "AUTRE", unit: "", active: true },
+    defaultValues: ITEM_DEFAULTS,
   });
 
   const mutation = useMutation({
-    mutationFn: (values: ItemFormValues) => (editing ? updateStockItem(editing.id, values) : createStockItem(values)),
+    mutationFn: (values: ItemFormValues) => {
+      const input = {
+        name: values.name,
+        category: values.category,
+        unit: values.unit,
+        packageLabel: values.packageLabel || undefined,
+        packageQuantity: values.packageQuantity ? Number(values.packageQuantity) : undefined,
+        active: values.active,
+      };
+      return editing ? updateStockItem(editing.id, input) : createStockItem(input);
+    },
     onSuccess: () => {
       toast.success(editing ? "Article mis à jour" : "Article créé");
       queryClient.invalidateQueries({ queryKey: ["stock-items"] });
       setShowForm(false);
       setEditing(null);
-      reset({ name: "", category: "AUTRE", unit: "", active: true });
+      reset(ITEM_DEFAULTS);
     },
     onError: (error) => toast.error(extractErrorMessage(error, "Échec de l'enregistrement")),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteStockItem,
+    onSuccess: () => {
+      toast.success("Article supprimé");
+      queryClient.invalidateQueries({ queryKey: ["stock-items"] });
+      setItemToDelete(null);
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error, "Échec de la suppression"));
+      setItemToDelete(null);
+    },
+  });
+
   function openCreate() {
     setEditing(null);
-    reset({ name: "", category: "AUTRE", unit: "", active: true });
+    reset(ITEM_DEFAULTS);
     setShowForm(true);
   }
 
   function openEdit(item: StockItem) {
     setEditing(item);
-    reset({ name: item.name, category: item.category, unit: item.unit ?? "", active: item.active });
+    reset({
+      name: item.name,
+      category: item.category,
+      unit: item.unit ?? "",
+      packageLabel: item.packageLabel ?? "",
+      packageQuantity: item.packageQuantity ? String(item.packageQuantity) : "",
+      active: item.active,
+    });
     setShowForm(true);
   }
 
@@ -145,20 +196,45 @@ function ItemsTab() {
               </div>
               <div>
                 <Label htmlFor="item-category">Catégorie</Label>
-                <Select id="item-category" {...register("category")}>
-                  <option value="TABLE_BANC">Table-banc</option>
-                  <option value="MANUEL">Manuel</option>
-                  <option value="KIT">Kit</option>
-                  <option value="AUTRE">Autre</option>
-                </Select>
+                <Input
+                  id="item-category"
+                  list="item-category-suggestions"
+                  {...register("category")}
+                  placeholder="Ex. Table-banc, Manuel scolaire…"
+                />
+                <datalist id="item-category-suggestions">
+                  {categorySuggestions.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+                {errors.category ? <p className="mt-1 text-xs text-error-500">{errors.category.message}</p> : null}
               </div>
               <div>
-                <Label htmlFor="item-unit">Unité</Label>
-                <Input id="item-unit" {...register("unit")} placeholder="Ex. unité, carton…" />
+                <Label htmlFor="item-unit">Unité de compte</Label>
+                <Input id="item-unit" {...register("unit")} placeholder="Ex. unité, exemplaire, table-banc…" />
+                <p className="mt-1 text-xs text-gray-400">
+                  Ce dans quoi on compte l&apos;article (pas une quantité) — affiché après le nombre dans les mouvements.
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <input id="item-active" type="checkbox" {...register("active")} className="h-4 w-4" />
                 <Label htmlFor="item-active" className="mb-0">Actif</Label>
+              </div>
+              <div>
+                <Label htmlFor="item-package-label">Conditionnement (optionnel)</Label>
+                <Input id="item-package-label" {...register("packageLabel")} placeholder="Ex. carton" />
+                <p className="mt-1 text-xs text-gray-400">Si l&apos;article arrive groupé (ex. en cartons).</p>
+              </div>
+              <div>
+                <Label htmlFor="item-package-quantity">Quantité par conditionnement</Label>
+                <Input
+                  id="item-package-quantity"
+                  type="number"
+                  min={1}
+                  {...register("packageQuantity")}
+                  placeholder="Ex. 20"
+                />
+                <p className="mt-1 text-xs text-gray-400">Nombre d&apos;unités dans un carton, si connu.</p>
               </div>
               <div className="flex gap-2 sm:col-span-4">
                 <Button type="submit" disabled={isSubmitting}>
@@ -178,7 +254,7 @@ function ItemsTab() {
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
-                {["Nom", "Catégorie", "Unité", "Statut", ""].map((label) => (
+                {["Nom", "Catégorie", "Unité", "Conditionnement", "Statut", ""].map((label) => (
                   <TableCell
                     key={label}
                     isHeader
@@ -192,7 +268,7 @@ function ItemsTab() {
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={6} className="px-5 py-4 text-sm text-gray-500">
                     Chargement…
                   </TableCell>
                 </TableRow>
@@ -200,23 +276,29 @@ function ItemsTab() {
               {data?.items.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="px-5 py-4 text-sm text-gray-800 dark:text-white/90">{item.name}</TableCell>
-                  <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
-                    {CATEGORY_LABEL[item.category]}
-                  </TableCell>
+                  <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{item.category}</TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">{item.unit ?? "—"}</TableCell>
+                  <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
+                    {item.packageLabel ? `${item.packageQuantity ?? "?"} / ${item.packageLabel}` : "—"}
+                  </TableCell>
                   <TableCell className="px-5 py-4">
                     <StatusBadge label={item.active ? "Actif" : "Inactif"} tone={item.active ? "success" : "neutral"} />
                   </TableCell>
                   <TableCell className="px-5 py-4">
-                    <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
-                      Modifier
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
+                        Modifier
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => setItemToDelete(item)}>
+                        Supprimer
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
               {!isLoading && data?.items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={6} className="px-5 py-4 text-sm text-gray-500">
                     Aucun article enregistré.
                   </TableCell>
                 </TableRow>
@@ -228,6 +310,21 @@ function ItemsTab() {
           <Pagination page={data.page} totalPages={data.totalPages} totalElements={data.totalItems} onPageChange={setPage} />
         ) : null}
       </Card>
+
+      <ConfirmDialog
+        isOpen={itemToDelete !== null}
+        title="Supprimer cet article ?"
+        description={
+          itemToDelete
+            ? `"${itemToDelete.name}" sera définitivement supprimé. Si des mouvements ou bons de livraison lui sont liés, la suppression sera refusée — désactivez-le plutôt dans ce cas.`
+            : undefined
+        }
+        confirmLabel="Supprimer"
+        danger
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => itemToDelete && deleteMutation.mutate(itemToDelete.id)}
+        onCancel={() => setItemToDelete(null)}
+      />
     </div>
   );
 }
@@ -244,6 +341,7 @@ function WarehousesTab() {
   const [editing, setEditing] = useState<Warehouse | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [page, setPage] = useState(0);
+  const [warehouseToDelete, setWarehouseToDelete] = useState<Warehouse | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["warehouses", page],
@@ -271,6 +369,19 @@ function WarehousesTab() {
       reset({ name: "", location: "", active: true });
     },
     onError: (error) => toast.error(extractErrorMessage(error, "Échec de l'enregistrement")),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteWarehouse,
+    onSuccess: () => {
+      toast.success("Entrepôt supprimé");
+      queryClient.invalidateQueries({ queryKey: ["warehouses"] });
+      setWarehouseToDelete(null);
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error, "Échec de la suppression"));
+      setWarehouseToDelete(null);
+    },
   });
 
   function openCreate() {
@@ -363,9 +474,14 @@ function WarehousesTab() {
                     <StatusBadge label={warehouse.active ? "Actif" : "Inactif"} tone={warehouse.active ? "success" : "neutral"} />
                   </TableCell>
                   <TableCell className="px-5 py-4">
-                    <Button variant="outline" size="sm" onClick={() => openEdit(warehouse)}>
-                      Modifier
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={() => openEdit(warehouse)}>
+                        Modifier
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => setWarehouseToDelete(warehouse)}>
+                        Supprimer
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -383,6 +499,21 @@ function WarehousesTab() {
           <Pagination page={data.page} totalPages={data.totalPages} totalElements={data.totalItems} onPageChange={setPage} />
         ) : null}
       </Card>
+
+      <ConfirmDialog
+        isOpen={warehouseToDelete !== null}
+        title="Supprimer cet entrepôt ?"
+        description={
+          warehouseToDelete
+            ? `"${warehouseToDelete.name}" sera définitivement supprimé. Si des mouvements ou bons de livraison lui sont liés, la suppression sera refusée — désactivez-le plutôt dans ce cas.`
+            : undefined
+        }
+        confirmLabel="Supprimer"
+        danger
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => warehouseToDelete && deleteMutation.mutate(warehouseToDelete.id)}
+        onCancel={() => setWarehouseToDelete(null)}
+      />
     </div>
   );
 }
@@ -391,6 +522,7 @@ const movementSchema = z.object({
   warehouseId: z.string().min(1, "L'entrepôt est requis"),
   itemId: z.string().min(1, "L'article est requis"),
   direction: z.enum(["ENTREE", "SORTIE"]),
+  packageCount: z.string().optional(),
   quantity: z.string().min(1, "La quantité est requise"),
   movementDate: z.string().min(1, "La date est requise"),
   reference: z.string().optional(),
@@ -398,10 +530,22 @@ const movementSchema = z.object({
 });
 type MovementFormValues = z.infer<typeof movementSchema>;
 
+const MOVEMENT_DEFAULTS: MovementFormValues = {
+  warehouseId: "",
+  itemId: "",
+  direction: "ENTREE",
+  packageCount: "",
+  quantity: "1",
+  movementDate: dayjs().format("YYYY-MM-DD"),
+  reference: "",
+  note: "",
+};
+
 function MovementsTab() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [page, setPage] = useState(0);
+  const [movementToDelete, setMovementToDelete] = useState<StockMovement | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["stock-movements", page],
@@ -422,19 +566,28 @@ function MovementsTab() {
     register,
     handleSubmit,
     reset,
+    control,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<MovementFormValues>({
     resolver: zodResolver(movementSchema),
-    defaultValues: {
-      warehouseId: "",
-      itemId: "",
-      direction: "ENTREE",
-      quantity: "1",
-      movementDate: dayjs().format("YYYY-MM-DD"),
-      reference: "",
-      note: "",
-    },
+    defaultValues: MOVEMENT_DEFAULTS,
   });
+
+  const selectedItemId = watch("itemId");
+  const packageCount = watch("packageCount");
+  const selectedItem = (items?.items ?? []).find((i) => String(i.id) === selectedItemId);
+
+  // Quand l'article a un conditionnement connu (ex. 20 manuels/carton), on calcule la quantité
+  // totale à partir du nombre de cartons saisi, plutôt que de laisser taper "3 cartons" dans un
+  // champ numérique — origine du bug de saisie signalé ("20 3 cartons").
+  function applyPackageCount(value: string) {
+    setValue("packageCount", value);
+    if (selectedItem?.packageQuantity && value) {
+      setValue("quantity", String(Number(value) * selectedItem.packageQuantity));
+    }
+  }
 
   const mutation = useMutation({
     mutationFn: (values: MovementFormValues) =>
@@ -451,17 +604,22 @@ function MovementsTab() {
       toast.success("Mouvement enregistré");
       queryClient.invalidateQueries({ queryKey: ["stock-movements"] });
       setShowForm(false);
-      reset({
-        warehouseId: "",
-        itemId: "",
-        direction: "ENTREE",
-        quantity: "1",
-        movementDate: dayjs().format("YYYY-MM-DD"),
-        reference: "",
-        note: "",
-      });
+      reset(MOVEMENT_DEFAULTS);
     },
     onError: (error) => toast.error(extractErrorMessage(error, "Échec de l'enregistrement du mouvement")),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteStockMovement,
+    onSuccess: () => {
+      toast.success("Mouvement supprimé");
+      queryClient.invalidateQueries({ queryKey: ["stock-movements"] });
+      setMovementToDelete(null);
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error, "Échec de la suppression"));
+      setMovementToDelete(null);
+    },
   });
 
   return (
@@ -484,26 +642,39 @@ function MovementsTab() {
             >
               <div>
                 <Label htmlFor="movement-warehouse">Entrepôt</Label>
-                <Select id="movement-warehouse" {...register("warehouseId")}>
-                  <option value="">Sélectionner…</option>
-                  {(warehouses?.items ?? []).map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </Select>
+                <Controller
+                  control={control}
+                  name="warehouseId"
+                  render={({ field }) => (
+                    <SelectSearch
+                      id="movement-warehouse"
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Rechercher un entrepôt…"
+                      options={(warehouses?.items ?? []).map((w) => ({ value: String(w.id), label: w.name }))}
+                    />
+                  )}
+                />
                 {errors.warehouseId ? <p className="mt-1 text-xs text-error-500">{errors.warehouseId.message}</p> : null}
               </div>
               <div>
                 <Label htmlFor="movement-item">Article</Label>
-                <Select id="movement-item" {...register("itemId")}>
-                  <option value="">Sélectionner…</option>
-                  {(items?.items ?? []).map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name}
-                    </option>
-                  ))}
-                </Select>
+                <Controller
+                  control={control}
+                  name="itemId"
+                  render={({ field }) => (
+                    <SelectSearch
+                      id="movement-item"
+                      value={field.value}
+                      onChange={(value) => {
+                        field.onChange(value);
+                        setValue("packageCount", "");
+                      }}
+                      placeholder="Rechercher un article…"
+                      options={(items?.items ?? []).map((i) => ({ value: String(i.id), label: i.name }))}
+                    />
+                  )}
+                />
                 {errors.itemId ? <p className="mt-1 text-xs text-error-500">{errors.itemId.message}</p> : null}
               </div>
               <div>
@@ -513,8 +684,24 @@ function MovementsTab() {
                   <option value="SORTIE">Sortie</option>
                 </Select>
               </div>
+              {selectedItem?.packageLabel && selectedItem.packageQuantity ? (
+                <div>
+                  <Label htmlFor="movement-package-count">Nombre de {selectedItem.packageLabel}s</Label>
+                  <Input
+                    id="movement-package-count"
+                    type="number"
+                    min={1}
+                    value={packageCount}
+                    onChange={(e) => applyPackageCount(e.target.value)}
+                    placeholder={`1 ${selectedItem.packageLabel} = ${selectedItem.packageQuantity} ${selectedItem.unit ?? ""}`}
+                  />
+                  <p className="mt-1 text-xs text-gray-400">
+                    Remplit automatiquement la quantité ({selectedItem.packageQuantity} par {selectedItem.packageLabel}).
+                  </p>
+                </div>
+              ) : null}
               <div>
-                <Label htmlFor="movement-quantity">Quantité</Label>
+                <Label htmlFor="movement-quantity">Quantité ({selectedItem?.unit || "unité"})</Label>
                 <Input id="movement-quantity" type="number" min={1} {...register("quantity")} />
                 {errors.quantity ? <p className="mt-1 text-xs text-error-500">{errors.quantity.message}</p> : null}
               </div>
@@ -549,7 +736,7 @@ function MovementsTab() {
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
-                {["Date", "Article", "Entrepôt", "Sens", "Quantité", "Référence"].map((label) => (
+                {["Date", "Article", "Entrepôt", "Sens", "Quantité", "Référence", ""].map((label) => (
                   <TableCell
                     key={label}
                     isHeader
@@ -563,7 +750,7 @@ function MovementsTab() {
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={7} className="px-5 py-4 text-sm text-gray-500">
                     Chargement…
                   </TableCell>
                 </TableRow>
@@ -587,11 +774,16 @@ function MovementsTab() {
                   <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
                     {movement.reference ?? "—"}
                   </TableCell>
+                  <TableCell className="px-5 py-4">
+                    <Button variant="outline" size="sm" onClick={() => setMovementToDelete(movement)}>
+                      Supprimer
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
               {!isLoading && data?.items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={7} className="px-5 py-4 text-sm text-gray-500">
                     Aucun mouvement enregistré.
                   </TableCell>
                 </TableRow>
@@ -603,6 +795,21 @@ function MovementsTab() {
           <Pagination page={data.page} totalPages={data.totalPages} totalElements={data.totalItems} onPageChange={setPage} />
         ) : null}
       </Card>
+
+      <ConfirmDialog
+        isOpen={movementToDelete !== null}
+        title="Supprimer ce mouvement ?"
+        description={
+          movementToDelete
+            ? `Le mouvement "${movementToDelete.itemName}" (${movementToDelete.quantity} ${movementToDelete.itemUnit ?? ""}) sera définitivement supprimé et le stock recalculé. À utiliser pour corriger une erreur de saisie, pas pour annuler une opération réelle.`
+            : undefined
+        }
+        confirmLabel="Supprimer"
+        danger
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => movementToDelete && deleteMutation.mutate(movementToDelete.id)}
+        onCancel={() => setMovementToDelete(null)}
+      />
     </div>
   );
 }

@@ -17,6 +17,10 @@ export async function updateStockItem(id: number, input: StockItemInput): Promis
   return data;
 }
 
+export async function deleteStockItem(id: number): Promise<void> {
+  await http.delete(`/stock-items/${id}`);
+}
+
 export async function listWarehouses(page = 0, size = 50): Promise<PageResponse<Warehouse>> {
   const { data } = await http.get<PageResponse<Warehouse>>("/warehouses", { params: { page, size } });
   return data;
@@ -30,6 +34,10 @@ export async function createWarehouse(input: WarehouseInput): Promise<Warehouse>
 export async function updateWarehouse(id: number, input: WarehouseInput): Promise<Warehouse> {
   const { data } = await http.put<Warehouse>(`/warehouses/${id}`, input);
   return data;
+}
+
+export async function deleteWarehouse(id: number): Promise<void> {
+  await http.delete(`/warehouses/${id}`);
 }
 
 export async function listStockMovements(
@@ -49,4 +57,8 @@ export async function createStockMovement(input: StockMovementInput): Promise<St
 export async function getCurrentStock(itemId: number, warehouseId?: number): Promise<number> {
   const { data } = await http.get<number>("/stock-movements/current-stock", { params: { itemId, warehouseId } });
   return data;
+}
+
+export async function deleteStockMovement(id: number): Promise<void> {
+  await http.delete(`/stock-movements/${id}`);
 }
