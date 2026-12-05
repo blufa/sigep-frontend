@@ -1,0 +1,13 @@
+/* Ajustements minimes par-dessus le CSS par défaut de react-datepicker (déjà importé) — le style
+   par défaut grise déjà les jours désactivés (.react-datepicker__day--disabled), on ajuste
+   seulement la police/z-index pour s'intégrer au reste de l'admin. */
+.react-datepicker-popper {
+  z-index: 50;
+}
+.react-datepicker {
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+.react-datepicker__day--disabled {
+  cursor: not-allowed;
+}

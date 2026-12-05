@@ -82,8 +82,10 @@ export async function getAttendanceHistory(params: {
   size?: number;
   sort?: string;
 }): Promise<PageResponse<AttendanceEntry>> {
+  // Les plus récents en premier par défaut (le tri non spécifié retombait sur l'ordre d'insertion,
+  // donc les plus anciens en premier — contre-intuitif pour consulter les derniers pointages).
   const { data } = await http.get<PageResponse<AttendanceEntry>>("/attendance", {
-    params: { page: 0, size: 50, ...params },
+    params: { page: 0, size: 50, sort: "scannedAt,desc", ...params },
   });
   return data;
 }

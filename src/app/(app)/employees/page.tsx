@@ -16,7 +16,13 @@ import { EmployeeDetailModal } from "@/components/employees/employee-detail-moda
 import { Pagination } from "@/components/ui/pagination";
 import { IdBadge } from "@/components/cards/id-badge";
 import { BadgeSheet } from "@/components/cards/badge-sheet";
-import { deleteEmployee, downloadEmployeeReportPdf, getEmployeePhotoUrl, listEmployees } from "@/lib/api/employees";
+import {
+  deleteEmployee,
+  downloadEmployeeReportPdf,
+  getEmployeePhotoUrl,
+  listEmployees,
+  updateEmployee,
+} from "@/lib/api/employees";
 import { getSheetCardViews } from "@/lib/api/badges";
 import { listPositions } from "@/lib/api/positions";
 import { getOrganization } from "@/lib/api/organization";
@@ -80,6 +86,34 @@ export default function EmployeesPage() {
       allOnPageChecked ? current.filter((id) => !pageIds.includes(id)) : [...new Set([...current, ...pageIds])],
     );
   }
+
+  const toggleSmsExclusionMutation = useMutation({
+    mutationFn: (employee: Employee) =>
+      updateEmployee(employee.id, {
+        matricule: employee.matricule,
+        lastName: employee.lastName,
+        firstName: employee.firstName,
+        hierarchie: employee.hierarchie ?? "",
+        genre: employee.genre,
+        positionId: employee.positionId,
+        phone: employee.phone ?? "",
+        phone2: employee.phone2 ?? "",
+        city: employee.city ?? "",
+        email: employee.email ?? "",
+        profession: employee.profession ?? "",
+        active: employee.active,
+        absenceSmsExcluded: !employee.absenceSmsExcluded,
+      }),
+    onSuccess: (updated) => {
+      toast.success(
+        updated.absenceSmsExcluded
+          ? `${updated.firstName} ${updated.lastName} ne recevra plus le SMS d'absence`
+          : `${updated.firstName} ${updated.lastName} recevra de nouveau le SMS d'absence`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["employees"] });
+    },
+    onError: (error) => toast.error(extractErrorMessage(error, "Échec de la mise à jour")),
+  });
 
   const deleteMutation = useMutation({
     mutationFn: deleteEmployee,
@@ -167,7 +201,7 @@ export default function EmployeesPage() {
                     aria-label="Tout sélectionner"
                   />
                 </TableCell>
-                {["Matricule", "Nom et prénom", "Genre", "Poste", "Téléphone", "Statut", ""].map((label) => (
+                {["Matricule", "Nom et prénom", "Genre", "Poste", "Téléphone", "Statut", "SMS absence", ""].map((label) => (
                   <TableCell
                     key={label}
                     isHeader
@@ -181,7 +215,7 @@ export default function EmployeesPage() {
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={9} className="px-5 py-4 text-sm text-gray-500">
                     Chargement…
                   </TableCell>
                 </TableRow>
@@ -234,6 +268,23 @@ export default function EmployeesPage() {
                     />
                   </TableCell>
                   <TableCell className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => toggleSmsExclusionMutation.mutate(employee)}
+                      disabled={toggleSmsExclusionMutation.isPending}
+                      title={
+                        employee.absenceSmsExcluded
+                          ? "Cliquer pour réactiver le SMS d'absence"
+                          : "Cliquer pour exclure du SMS d'absence"
+                      }
+                    >
+                      <StatusBadge
+                        label={employee.absenceSmsExcluded ? "Exclu" : "Reçoit le SMS"}
+                        tone={employee.absenceSmsExcluded ? "neutral" : "success"}
+                      />
+                    </button>
+                  </TableCell>
+                  <TableCell className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
                     <div className="flex gap-2">
                       <Link href={`/employees/${employee.id}`}>
                         <Button variant="outline" size="sm">
@@ -258,7 +309,7 @@ export default function EmployeesPage() {
               ))}
               {!isLoading && data?.items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="px-5 py-4 text-sm text-gray-500">
+                  <TableCell colSpan={9} className="px-5 py-4 text-sm text-gray-500">
                     {search ? "Aucun employé ne correspond à cette recherche." : "Aucun employé enregistré."}
                   </TableCell>
                 </TableRow>
