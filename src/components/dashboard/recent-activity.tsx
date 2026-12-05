@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { AttendanceEntry } from "@/lib/types/attendance";
 
@@ -67,8 +68,9 @@ export function RecentActivity({
                 ) : null}
               </div>
             </div>
-            <p className="shrink-0 text-xs text-gray-400">
-              {new Date(entry.scannedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+            <p className="shrink-0 text-right text-xs text-gray-400">
+              <span className="block">{dayjs(entry.scannedAt).format("DD/MM/YYYY")}</span>
+              <span className="block">{dayjs(entry.scannedAt).format("HH:mm")}</span>
             </p>
           </li>
         );
