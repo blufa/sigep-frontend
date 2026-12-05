@@ -77,8 +77,8 @@ export async function listSitePages(): Promise<SitePage[]> {
   const { data } = await http.get<SitePage[]>("/content/pages");
   return data;
 }
-export async function upsertSitePage(pageKey: PageKey, body: string): Promise<SitePage> {
-  const { data } = await http.put<SitePage>(`/content/pages/${pageKey}`, { body });
+export async function upsertSitePage(pageKey: PageKey, body: string, imageAssetId?: number | null): Promise<SitePage> {
+  const { data } = await http.put<SitePage>(`/content/pages/${pageKey}`, { body, imageAssetId });
   return data;
 }
 

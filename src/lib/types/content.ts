@@ -52,6 +52,7 @@ export const PAGE_KEY_LABELS: Record<PageKey, string> = {
 export interface SitePage {
   pageKey: PageKey;
   body: string;
+  imageAssetId: number | null;
 }
 
 export interface OrgUnit {

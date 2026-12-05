@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
+import { AssetUploadField } from "@/components/content/asset-upload-field";
 import { listSitePages, upsertSitePage } from "@/lib/api/content";
 import { extractErrorMessage } from "@/lib/api/client";
 import { PAGE_KEY_LABELS, PageKey } from "@/lib/types/content";
@@ -18,6 +19,7 @@ const PAGE_KEYS = Object.keys(PAGE_KEY_LABELS) as PageKey[];
 export default function SitePagesPage() {
   const queryClient = useQueryClient();
   const [bodies, setBodies] = useState<Record<string, string>>({});
+  const [images, setImages] = useState<Record<string, number | null>>({});
 
   const { data, isLoading } = useQuery({ queryKey: ["content-site-pages"], queryFn: listSitePages });
 
@@ -33,11 +35,19 @@ export default function SitePagesPage() {
         }
         return next;
       });
+      setImages((current) => {
+        const next = { ...current };
+        for (const page of data) {
+          if (!(page.pageKey in next)) next[page.pageKey] = page.imageAssetId;
+        }
+        return next;
+      });
     }
   }, [data]);
 
   const mutation = useMutation({
-    mutationFn: ({ pageKey, body }: { pageKey: PageKey; body: string }) => upsertSitePage(pageKey, body),
+    mutationFn: ({ pageKey, body, imageAssetId }: { pageKey: PageKey; body: string; imageAssetId: number | null }) =>
+      upsertSitePage(pageKey, body, imageAssetId),
     onSuccess: () => {
       toast.success("Contenu enregistré");
       queryClient.invalidateQueries({ queryKey: ["content-site-pages"] });
@@ -61,6 +71,14 @@ export default function SitePagesPage() {
               <CardTitle>{PAGE_KEY_LABELS[pageKey]}</CardTitle>
             </CardHeader>
             <CardContent>
+              <div className="mb-4">
+                <AssetUploadField
+                  label="Image illustrative (optionnelle)"
+                  assetId={images[pageKey] ?? null}
+                  onChange={(assetId) => setImages({ ...images, [pageKey]: assetId })}
+                  kind="image"
+                />
+              </div>
               <textarea
                 rows={5}
                 className={textareaClass}
@@ -71,7 +89,7 @@ export default function SitePagesPage() {
                 <Button
                   type="button"
                   disabled={mutation.isPending}
-                  onClick={() => mutation.mutate({ pageKey, body: bodies[pageKey] ?? "" })}
+                  onClick={() => mutation.mutate({ pageKey, body: bodies[pageKey] ?? "", imageAssetId: images[pageKey] ?? null })}
                 >
                   Enregistrer
                 </Button>
