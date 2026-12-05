@@ -147,14 +147,30 @@ function ItemsTab() {
     queryFn: () => listStockItems(page, 20),
   });
 
-  // Toutes les catégories déjà utilisées, proposées en suggestions pour éviter de retaper
-  // plusieurs variantes du même libellé (le champ reste du texte libre).
+  // Catégorie/unité/conditionnement déjà utilisés ailleurs, proposés en options d'une liste
+  // déroulante qui accepte aussi une nouvelle valeur (champs restés du texte libre côté backend).
   const { data: allItems } = useQuery({
     queryKey: ["stock-items", "all"],
     queryFn: () => listStockItems(0, 500),
   });
-  const categorySuggestions = useMemo(
-    () => [...new Set((allItems?.items ?? []).map((i) => i.category).filter(Boolean))],
+  const categoryOptions = useMemo(
+    () => [...new Set((allItems?.items ?? []).map((i) => i.category).filter(Boolean))].map((c) => ({ value: c, label: c })),
+    [allItems],
+  );
+  const unitOptions = useMemo(
+    () =>
+      [...new Set((allItems?.items ?? []).map((i) => i.unit).filter((u): u is string => !!u))].map((u) => ({
+        value: u,
+        label: u,
+      })),
+    [allItems],
+  );
+  const packageLabelOptions = useMemo(
+    () =>
+      [...new Set((allItems?.items ?? []).map((i) => i.packageLabel).filter((p): p is string => !!p))].map((p) => ({
+        value: p,
+        label: p,
+      })),
     [allItems],
   );
 
@@ -162,6 +178,7 @@ function ItemsTab() {
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ItemFormValues>({
     resolver: zodResolver(itemSchema),
@@ -250,22 +267,38 @@ function ItemsTab() {
               </div>
               <div>
                 <Label htmlFor="item-category">Catégorie</Label>
-                <Input
-                  id="item-category"
-                  list="item-category-suggestions"
-                  {...register("category")}
-                  placeholder="Ex. Table-banc, Manuel scolaire…"
+                <Controller
+                  control={control}
+                  name="category"
+                  render={({ field }) => (
+                    <SelectSearch
+                      id="item-category"
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Rechercher ou créer une catégorie…"
+                      options={categoryOptions}
+                      allowCreate
+                    />
+                  )}
                 />
-                <datalist id="item-category-suggestions">
-                  {categorySuggestions.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
                 {errors.category ? <p className="mt-1 text-xs text-error-500">{errors.category.message}</p> : null}
               </div>
               <div>
                 <Label htmlFor="item-unit">Unité de compte</Label>
-                <Input id="item-unit" {...register("unit")} placeholder="Ex. unité, exemplaire, table-banc…" />
+                <Controller
+                  control={control}
+                  name="unit"
+                  render={({ field }) => (
+                    <SelectSearch
+                      id="item-unit"
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Rechercher ou créer une unité…"
+                      options={unitOptions}
+                      allowCreate
+                    />
+                  )}
+                />
                 <p className="mt-1 text-xs text-gray-400">
                   Ce dans quoi on compte l&apos;article (pas une quantité) — affiché après le nombre dans les mouvements.
                 </p>
@@ -276,7 +309,20 @@ function ItemsTab() {
               </div>
               <div>
                 <Label htmlFor="item-package-label">Conditionnement (optionnel)</Label>
-                <Input id="item-package-label" {...register("packageLabel")} placeholder="Ex. carton" />
+                <Controller
+                  control={control}
+                  name="packageLabel"
+                  render={({ field }) => (
+                    <SelectSearch
+                      id="item-package-label"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      placeholder="Rechercher ou créer un conditionnement…"
+                      options={packageLabelOptions}
+                      allowCreate
+                    />
+                  )}
+                />
                 <p className="mt-1 text-xs text-gray-400">Si l&apos;article arrive groupé (ex. en cartons).</p>
               </div>
               <div>

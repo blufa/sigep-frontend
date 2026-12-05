@@ -18,6 +18,10 @@ interface SelectSearchProps {
   placeholder?: string;
   emptyLabel?: string;
   className?: string;
+  /** Autorise de saisir une valeur absente des options (ex. catégorie libre) — affiche un bouton
+   * "Créer « saisie »" quand aucune option existante ne correspond exactement. Dans ce mode,
+   * {@link value} est la valeur elle-même (texte libre), pas un identifiant. */
+  allowCreate?: boolean;
 }
 
 /** Combobox avec recherche, remplace les <select> natifs sur les listes qui peuvent devenir longues. */
@@ -29,6 +33,7 @@ export function SelectSearch({
   placeholder = "Rechercher…",
   emptyLabel = "— Aucun —",
   className,
+  allowCreate = false,
 }: SelectSearchProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -38,7 +43,19 @@ export function SelectSearch({
     [options, query],
   );
 
-  const selectedLabel = options.find((option) => option.value === value)?.label ?? emptyLabel;
+  const trimmedQuery = query.trim();
+  const canCreate =
+    allowCreate &&
+    trimmedQuery.length > 0 &&
+    !options.some((option) => option.label.toLowerCase() === trimmedQuery.toLowerCase());
+
+  const selectedLabel = allowCreate && value && !options.some((o) => o.value === value) ? value : options.find((option) => option.value === value)?.label ?? emptyLabel;
+
+  function select(newValue: string) {
+    onChange(newValue);
+    setIsOpen(false);
+    setQuery("");
+  }
 
   return (
     <div className="relative">
@@ -66,26 +83,29 @@ export function SelectSearch({
           className="mb-2 w-full rounded-md border border-gray-200 px-3 py-1.5 text-sm focus:border-brand-300 focus:outline-hidden"
         />
         <div className="max-h-56 overflow-y-auto">
-          <button
-            type="button"
-            onClick={() => {
-              onChange("");
-              setIsOpen(false);
-              setQuery("");
-            }}
-            className="block w-full rounded-md px-3 py-2 text-left text-sm text-gray-500 hover:bg-gray-100"
-          >
-            {emptyLabel}
-          </button>
+          {!allowCreate ? (
+            <button
+              type="button"
+              onClick={() => select("")}
+              className="block w-full rounded-md px-3 py-2 text-left text-sm text-gray-500 hover:bg-gray-100"
+            >
+              {emptyLabel}
+            </button>
+          ) : null}
+          {canCreate ? (
+            <button
+              type="button"
+              onClick={() => select(trimmedQuery)}
+              className="block w-full rounded-md px-3 py-2 text-left text-sm font-medium text-brand-600 hover:bg-brand-50"
+            >
+              + Créer « {trimmedQuery} »
+            </button>
+          ) : null}
           {filtered.map((option) => (
             <button
               key={option.value}
               type="button"
-              onClick={() => {
-                onChange(option.value);
-                setIsOpen(false);
-                setQuery("");
-              }}
+              onClick={() => select(option.value)}
               className={cn(
                 "block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-gray-100",
                 option.value === value ? "bg-brand-50 text-brand-600" : "text-gray-700",
@@ -94,7 +114,7 @@ export function SelectSearch({
               {option.label}
             </button>
           ))}
-          {filtered.length === 0 ? <p className="px-3 py-2 text-sm text-gray-400">Aucun résultat.</p> : null}
+          {filtered.length === 0 && !canCreate ? <p className="px-3 py-2 text-sm text-gray-400">Aucun résultat.</p> : null}
         </div>
       </Dropdown>
     </div>
