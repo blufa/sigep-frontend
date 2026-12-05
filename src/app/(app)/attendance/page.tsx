@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { SelectSearch } from "@/components/ui/select-search";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
 import { PdfPreviewModal } from "@/components/ui/pdf-preview-modal";
@@ -199,22 +200,20 @@ export default function AttendanceHistoryPage() {
           </div>
           <div>
             <Label htmlFor="filter-date-from">Du</Label>
-            <Input
+            <DatePicker
               id="filter-date-from"
-              type="date"
               value={dateFrom}
-              max={dateTo || undefined}
-              onChange={(e) => handleDateFromChange(e.target.value)}
+              maxDateStr={dateTo || undefined}
+              onChange={handleDateFromChange}
             />
           </div>
           <div>
             <Label htmlFor="filter-date-to">Au</Label>
-            <Input
+            <DatePicker
               id="filter-date-to"
-              type="date"
               value={dateTo}
-              min={dateFrom || undefined}
-              onChange={(e) => handleDateToChange(e.target.value)}
+              minDateStr={dateFrom || undefined}
+              onChange={handleDateToChange}
             />
           </div>
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-gray-700 dark:text-gray-300">
