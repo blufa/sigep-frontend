@@ -24,10 +24,16 @@ export interface Warehouse {
   active: boolean;
 }
 
+export interface InitialStockLine {
+  itemId: number;
+  quantity: number;
+}
+
 export interface WarehouseInput {
   name: string;
   location: string;
   active: boolean;
+  initialStock?: InitialStockLine[];
 }
 
 export type MovementDirection = "ENTREE" | "SORTIE";
