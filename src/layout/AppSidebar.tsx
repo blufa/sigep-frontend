@@ -35,7 +35,18 @@ export type MenuKey =
   | "meetings"
   | "minutes"
   | "users"
-  | "settings";
+  | "settings"
+  | "contentKeyFigures"
+  | "contentAttributions"
+  | "contentPages"
+  | "contentOrgUnits"
+  | "contentTeamMembers"
+  | "contentPartners"
+  | "contentArticles"
+  | "contentProjects"
+  | "contentDocuments"
+  | "contentMediaItems"
+  | "contentContactSubmissions";
 
 type NavItem = {
   key: MenuKey;
@@ -64,6 +75,22 @@ const navItems: NavItem[] = [
   { key: "settings", icon: <DocsIcon />, name: "Paramètres", path: "/settings", adminOnly: true },
 ];
 
+// Contenu du site vitrine public (voir module backend "content") — regroupé sous sa propre
+// section "Site web" car la liste principale ci-dessus devient trop longue sinon.
+const contentNavItems: NavItem[] = [
+  { key: "contentKeyFigures", icon: <TableIcon />, name: "Chiffres clés", path: "/content/key-figures", adminOnly: true },
+  { key: "contentAttributions", icon: <DocsIcon />, name: "Missions et attributions", path: "/content/attributions", adminOnly: true },
+  { key: "contentPages", icon: <PageIcon />, name: "Contenu des pages", path: "/content/pages", adminOnly: true },
+  { key: "contentOrgUnits", icon: <GroupIcon />, name: "Organisation", path: "/content/org-units", adminOnly: true },
+  { key: "contentTeamMembers", icon: <UserCircleIcon />, name: "Équipe", path: "/content/team-members", adminOnly: true },
+  { key: "contentPartners", icon: <BoxCubeIcon />, name: "Partenaires", path: "/content/partners", adminOnly: true },
+  { key: "contentArticles", icon: <DocsIcon />, name: "Actualités", path: "/content/articles", adminOnly: true },
+  { key: "contentProjects", icon: <ListIcon />, name: "Projets et réalisations", path: "/content/projects", adminOnly: true },
+  { key: "contentDocuments", icon: <DocsIcon />, name: "Documentation", path: "/content/documents", adminOnly: true },
+  { key: "contentMediaItems", icon: <PageIcon />, name: "Galerie multimédia", path: "/content/media-items", adminOnly: true },
+  { key: "contentContactSubmissions", icon: <GroupIcon />, name: "Messages reçus", path: "/content/contact-submissions", adminOnly: true },
+];
+
 // Un SUPER_ADMIN ne gère aucun tenant : seule la page de gestion des services s'applique.
 // `key` n'est pas exploité pour cette liste (jamais filtrée par allowedMenus, voir isPlatformView) —
 // valeur réutilisée seulement pour satisfaire le typage commun avec `navItems`.
@@ -72,17 +99,19 @@ const superAdminNavItems: NavItem[] = [
 ];
 
 /** Réutilisé par la page Utilisateurs pour construire les cases à cocher d'assignation de menus. */
-export const ALL_MENU_ITEMS: { key: MenuKey; label: string; adminOnly?: boolean }[] = navItems.map((nav) => ({
-  key: nav.key,
-  label: nav.name,
-  adminOnly: nav.adminOnly,
-}));
+export const ALL_MENU_ITEMS: { key: MenuKey; label: string; adminOnly?: boolean }[] = [...navItems, ...contentNavItems].map(
+  (nav) => ({
+    key: nav.key,
+    label: nav.name,
+    adminOnly: nav.adminOnly,
+  }),
+);
 
 /** Résout la clé de menu correspondant à un chemin (y compris ses sous-pages, ex. /employees/123 →
  * "employees") — utilisé par `(app)/layout.tsx` pour rediriger un utilisateur restreint qui
  * tenterait d'accéder directement (URL tapée à la main) à une page hors de ses menus assignés. */
 export function resolveMenuKeyForPath(pathname: string): MenuKey | null {
-  const match = navItems
+  const match = [...navItems, ...contentNavItems]
     .filter((nav) => pathname === nav.path || pathname.startsWith(`${nav.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0];
   return match?.key ?? null;
@@ -95,7 +124,7 @@ export function resolveDefaultPathForUser(allowedMenus: string[] | null | undefi
   if (!allowedMenus || allowedMenus.length === 0) {
     return "/dashboard";
   }
-  const firstAllowed = navItems.find((nav) => allowedMenus.includes(nav.key));
+  const firstAllowed = [...navItems, ...contentNavItems].find((nav) => allowedMenus.includes(nav.key));
   return firstAllowed?.path ?? "/dashboard";
 }
 
@@ -107,13 +136,14 @@ const AppSidebar: React.FC = () => {
   const isActive = useCallback((path: string) => path === pathname, [pathname]);
   const isPlatformView = isSuperAdmin && impersonatedTenantId == null;
   const allowedMenus = user?.allowedMenus;
-  const visibleNavItems = isPlatformView
-    ? superAdminNavItems
-    : navItems
-        .filter((nav) => !nav.adminOnly || user?.role === "ADMIN")
-        // Menus assignés par l'administrateur (voir page Utilisateurs) — ex. un compte vigile peut
-        // n'avoir accès qu'à "Scanner un badge", sans voir le tableau de bord ni les effectifs.
-        .filter((nav) => !allowedMenus || allowedMenus.includes(nav.key));
+  const filterVisible = (items: NavItem[]) =>
+    items
+      .filter((nav) => !nav.adminOnly || user?.role === "ADMIN")
+      // Menus assignés par l'administrateur (voir page Utilisateurs) — ex. un compte vigile peut
+      // n'avoir accès qu'à "Scanner un badge", sans voir le tableau de bord ni les effectifs.
+      .filter((nav) => !allowedMenus || allowedMenus.includes(nav.key));
+  const visibleNavItems = isPlatformView ? superAdminNavItems : filterVisible(navItems);
+  const visibleContentNavItems = isPlatformView ? [] : filterVisible(contentNavItems);
 
   return (
     <aside
@@ -166,6 +196,35 @@ const AppSidebar: React.FC = () => {
                 ))}
               </ul>
             </div>
+            {visibleContentNavItems.length > 0 ? (
+              <div>
+                <h2
+                  className={`mb-4 text-xs uppercase flex leading-[20px] text-gray-400 ${
+                    !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
+                  }`}
+                >
+                  {isExpanded || isHovered || isMobileOpen ? "Site web" : <HorizontaLDots />}
+                </h2>
+                <ul className="flex flex-col gap-4">
+                  {visibleContentNavItems.map((nav) => (
+                    <li key={nav.name}>
+                      <Link
+                        href={nav.path}
+                        onClick={closeMobileSidebar}
+                        className={`menu-item group ${isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"}`}
+                      >
+                        <span className={isActive(nav.path) ? "menu-item-icon-active" : "menu-item-icon-inactive"}>
+                          {nav.icon}
+                        </span>
+                        {(isExpanded || isHovered || isMobileOpen) && (
+                          <span className="menu-item-text">{nav.name}</span>
+                        )}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </nav>
       </div>
