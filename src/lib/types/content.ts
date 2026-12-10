@@ -29,11 +29,9 @@ export interface AttributionInput {
 export type PageKey =
   | "ACCUEIL_HERO"
   | "ACCUEIL_QUI_SOMMES_NOUS"
-  | "ACCUEIL_MESSAGE_DIRECTEUR"
   | "A_PROPOS_HISTORIQUE"
   | "VISION"
   | "ENGAGEMENT"
-  | "A_PROPOS_MESSAGE_DIRECTEUR"
   | "INFRASTRUCTURES_INTRO"
   | "EQUIPEMENTS_INTRO"
   | "MAINTENANCE_INTRO"
@@ -46,11 +44,9 @@ export const PAGE_KEYS_WITH_TITLE: PageKey[] = ["ACCUEIL_HERO"];
 export const PAGE_KEY_LABELS: Record<PageKey, string> = {
   ACCUEIL_HERO: "Accueil — Bandeau principal",
   ACCUEIL_QUI_SOMMES_NOUS: "Accueil — Qui sommes-nous",
-  ACCUEIL_MESSAGE_DIRECTEUR: "Accueil — Message du directeur",
   A_PROPOS_HISTORIQUE: "À propos — Historique",
   VISION: "Notre vision (Accueil + À propos)",
   ENGAGEMENT: "Notre engagement (Accueil + À propos)",
-  A_PROPOS_MESSAGE_DIRECTEUR: "À propos — Message du directeur",
   INFRASTRUCTURES_INTRO: "Infrastructures scolaires — Introduction",
   EQUIPEMENTS_INTRO: "Équipements scolaires — Introduction",
   MAINTENANCE_INTRO: "Maintenance — Introduction",
